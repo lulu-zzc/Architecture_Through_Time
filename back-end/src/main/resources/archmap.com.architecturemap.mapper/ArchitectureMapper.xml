@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="archmap.com.architecturemap.mapper.ArchitectureMapper">
+    <select id="searchAll" resultType="archmap.com.architecturemap.pojo.Architecture">
+        select id, name, year, style, longitude, latitude from architecture
+        <where>
+            year between #{startYear} and #{endYear} and
+            <if test="style != null and style.size() > 0">
+                <foreach collection="style" item="e" separator="or" open="(" close=")">
+                    style=#{e}
+                </foreach>
+            </if>
+        </where>
+    </select>
+
+    <select id="searchByName" resultType="archmap.com.architecturemap.pojo.Architecture">
+        select arch.id, arch.name, arch.style, detail.location, detail.construction_period, detail.main_image
+            from architecture arch left join detail
+            on arch.id=detail.id_arch
+            where arch.name like concat('%', #{name}, '%') limit 10
+    </select>
+
+    <select id="searchByIds" resultType="archmap.com.architecturemap.pojo.Architecture">
+        select arch.id, arch.name, arch.style, detail.location, detail.construction_period, detail.main_image
+            from architecture arch left join detail
+            on arch.id=detail.id_arch
+        <where>
+            <if test="ids != null and ids.size() > 0">
+                <foreach collection="ids" item="id" separator="or" open="(" close=")">
+                    arch.id=#{id}
+                </foreach>
+            </if>
+        </where>
+    </select>
+
+</mapper>

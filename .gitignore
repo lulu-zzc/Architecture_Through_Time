@@ -1,0 +1,36 @@
+# Java compiled files
+*.class
+
+# Logs
+logs/
+*.log
+
+# Maven build output
+target/
+
+# Package files generated in project root
+/*.jar
+/*.war
+/*.ear
+
+# IntelliJ IDEA
+.idea/
+*.iml
+out/
+
+# Local configuration
+.env
+.env.local
+application-local.yml
+application-local.yaml
+application-local.properties
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*.swo

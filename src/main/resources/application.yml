@@ -1,0 +1,25 @@
+spring:
+  application:
+    name: architecture-map
+  datasource:
+    url: jdbc:mysql://localhost:3306/architecture-history-map
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    username: root
+    password: REMOVED_OLD_PASSWORD
+
+mybatis:
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    map-underscore-to-camel-case: true
+  mapper-locations: classpath:archmap.com.architecturemap.mapper/*.xml
+
+logging:
+  level:
+    org.springframework.jdbc.support.JdbcTransactionManager: debug
+
+
+aliyun:
+  oss:
+    endpoint: https://oss-us-west-1.aliyuncs.com
+    bucket: architecture-history-map-web
+    region: us-west-1

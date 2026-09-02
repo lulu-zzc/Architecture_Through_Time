@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="archmap.com.architecturemap.mapper.CommentMapper">
+    <resultMap id="resSearchByUser" type="archmap.com.architecturemap.pojo.Comment">
+        <id column="id" property="id"/>
+        <result column="id_arch" property="idArch"/>
+        <result column="id_user" property="idUser"/>
+        <result column="comment" property="comment"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <collection property="architecture" ofType="archmap.com.architecturemap.pojo.Architecture">
+            <id column="a_id" property="id"/>
+            <result column="name" property="name"/>
+            <result column="style" property="style"/>
+            <result column="location" property="location"/>
+            <result column="construction_period" property="constructionPeriod"/>
+        </collection>
+    </resultMap>
+
+    <select id="searchByUser" resultMap="resSearchByUser">
+        select c.id, c.id_arch, c.id_user, c.comment, c.create_time, c.update_time,
+        a.id a_id,a.name, a.style,
+        d.location, d.construction_period
+        from comment c left join architecture a on c.id_arch=a.id
+        left join detail d on a.id=d.id_arch
+        where c.id_user=#{idUser}
+    </select>
+
+    <resultMap id="resSearchByArch" type="archmap.com.architecturemap.pojo.Comment">
+        <id column="id" property="id"/>
+        <result column="id_arch" property="idArch"/>
+        <result column="id_user" property="idUser"/>
+        <result column="comment" property="comment"/>
+        <result column="create_time" property="createTime"/>
+        <result column="update_time" property="updateTime"/>
+        <collection property="user" ofType="archmap.com.architecturemap.pojo.User">
+            <id column="u_id" property="id"/>
+            <result column="avatar" property="avatar"/>
+            <result column="username" property="username"/>
+        </collection>
+    </resultMap>
+
+    <select id="searchByArch" resultMap="resSearchByArch">
+        select c.id, c.id_arch, c.id_user, c.comment, c.create_time, c.update_time,
+        u.id u_id, u.avatar, u.username
+        from comment c left join user u on u.id=c.id_user where c.id_arch=#{idArch}
+    </select>
+</mapper>

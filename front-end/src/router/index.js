@@ -1,0 +1,22 @@
+import { createRouter, createWebHistory } from 'vue-router'
+
+import HomePageView from '@/views/homePage/index.vue'
+import SignUpAndLogInPageView from '@/views/signUpAndLogInPage/index.vue'
+import aboutPageView from '@/views/aboutPage/index.vue'
+import userPageView from '@/views/userPage/index.vue'
+
+
+const routes = []
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes:[
+    {path:'/', name:'', redirect: '/home'},
+    {path:'/home', name:'home', component: HomePageView },
+    {path:'/login', name:'login', component: SignUpAndLogInPageView },
+    {path:'/webInfo',name:'webInfo', component:aboutPageView },
+    {path:'/userProfile',name:'userpage', component:userPageView }
+  ]
+})
+
+export default router
