@@ -94,7 +94,17 @@ searchById();
                     </div>
                 </section>
 
-                <button class="smallArchCard__detail" @click="showDetailedArchCard()">
+                <button
+                    class="smallArchCard__detail"
+                    type="button"
+                    :style="{
+                        '--detail-color':
+                        detailedArchInfoListStore.getStyleById(
+                            archResult.style
+                        )?.color || '#C03858'
+                    }"
+                    @click="showDetailedArchCard"
+                >
                     <span>Detail</span>
                     <el-icon :style="{color:detailedArchInfoListStore.getStyleById(archResult.style)?.color || '#C03858'}"
                     ><Right /></el-icon>
@@ -116,7 +126,6 @@ searchById();
         height: 90px;
         font-family: "Inria Serif", serif;
         filter: drop-shadow(3px 3px 0 rgb(76 58 42 / 13%));
-        position: fixed;
         display: flex;
 
         overflow: hidden;
@@ -252,23 +261,151 @@ searchById();
         color: var(--card-icon);
     }
 
+    /* detail button animation */
     .smallArchCard__detail {
-        all:unset;
+        all: unset;
+
         position: absolute;
-        right:0;
+        right: 0;
+        z-index: 1;
+
         display: inline-flex;
         align-items: center;
         gap: 2px;
-        margin-top: 2px;
+
+        margin-top: 3px;
         margin-right: 10px;
+        padding: 2px 3px;
+
+        border-radius: 999px;
+
+        color: #5a4838;
         font-family: inherit;
-        background: transparent;
-        color: #5A4838;
         font-size: 8px;
+        line-height: 1;
+
+        cursor: pointer;
+        user-select: none;
+        isolation: isolate;
+
+        transition:
+            color 0.2s ease,
+            transform 0.2s ease;
     }
 
-    .smallArchCard__detail .el-icon{
-        color:#C03858;
+
+    .smallArchCard__detail::before {
+        content: "";
+
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+
+        border-radius: inherit;
+
+        opacity: 0;
+        transform: scale(0.65);
+
+        transition:
+            opacity 0.2s ease,
+            transform 0.25s cubic-bezier(
+            0.34,
+            1.56,
+            0.64,
+            1
+            );
     }
 
+
+    .smallArchCard__detail span {
+        display: inline-block;
+
+        transition:
+            color 0.2s ease,
+            transform 0.2s ease;
+    }
+
+    .smallArchCard__detail .el-icon {
+        flex: 0 0 auto;
+
+        color: var(--detail-color);
+        transform-origin: center;
+
+        transition:
+            color 0.2s ease,
+            transform 0.2s ease;
+    }
+
+
+    .smallArchCard__detail:hover {
+        transform: translateY(-1px);
+    }
+
+
+    .smallArchCard__detail:hover::before {
+        opacity: 1;
+        transform: scale(1);
+    }
+
+
+    .smallArchCard__detail:hover span {
+        transform: translateX(-1px);
+    }
+
+
+    .smallArchCard__detail:hover .el-icon {
+        animation: small-detail-arrow-bounce 0.65s
+            cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .smallArchCard__detail:active {
+        transform:
+            translateY(1px)
+            scale(0.92);
+    }
+
+    .smallArchCard__detail:focus-visible {
+        outline: 1px solid var(--detail-color);
+        outline-offset: 1px;
+    }
+
+    @keyframes small-detail-arrow-bounce {
+        0% {
+            transform: translateX(0);
+        }
+
+        35% {
+            transform:
+            translateX(3px)
+            rotate(-6deg);
+        }
+
+        60% {
+            transform:
+            translateX(1px)
+            rotate(3deg);
+        }
+
+        80% {
+            transform:
+            translateX(2px)
+            rotate(-2deg);
+        }
+
+        100% {
+            transform:
+            translateX(0)
+            rotate(0);
+        }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+        .smallArchCard__detail,
+        .smallArchCard__detail::before,
+        .smallArchCard__detail span,
+        .smallArchCard__detail .el-icon {
+            transition: none;
+            animation: none;
+        }
+    }
 </style>

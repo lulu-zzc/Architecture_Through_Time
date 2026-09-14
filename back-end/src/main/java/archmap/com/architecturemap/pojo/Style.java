@@ -12,4 +12,5 @@ public class Style {
     private String name;
     private String color;
     private String borderImage;
+    private Integer styleOrder;
 }

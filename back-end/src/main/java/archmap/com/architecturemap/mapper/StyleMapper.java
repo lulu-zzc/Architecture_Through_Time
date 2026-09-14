@@ -8,6 +8,6 @@ import java.util.List;
 
 @Mapper
 public interface StyleMapper {
-    @Select("select id, name, color, border_image from style")
+    @Select("select id, name, color, border_image, style_order from style order by style_order ")
     List<Style> searchAll();
 }

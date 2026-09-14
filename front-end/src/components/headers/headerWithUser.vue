@@ -26,7 +26,7 @@ import userCard from '@/components/userCard/userCard.vue';
     header{
         width: 100%; 
         height: 50px;
-        background-color: #F5F0E8;
+        /* background-color: #F5F0E8; */
         display:flex;
         justify-content: space-between;
         align-items: center;
@@ -36,7 +36,6 @@ import userCard from '@/components/userCard/userCard.vue';
         margin-right:40px;
         display:flex;
         justify-content: space-between;
-
         z-index: 1001;
     }
 

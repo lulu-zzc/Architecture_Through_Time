@@ -1,6 +1,13 @@
 <script setup>
 import {ref} from 'vue';
-import SmallArchCard from '@/components/smallArchCard/smallArchCard.vue';
+import BigArchCard from '@/components/basicArchCard/bigArchCard.vue';
+
+const props = defineProps({
+    arch: {
+        type: Object,
+        required: true
+    }
+});
 
 const activeSection = ref('Style');
 const sections = [
@@ -9,6 +16,13 @@ const sections = [
     'Location',
     'Architectural Features'
 ];
+
+const sectionDataList={
+    'Style': props.arch.relatedByStyle,
+    'Historical Period': props.arch.relatedByYear,
+    'Location': props.arch.relatedByLocation,
+    'Architectural Features': props.arch.relatedByFeature
+};
 
 function changeSection(section) {
     activeSection.value = section;
@@ -28,9 +42,25 @@ function changeSection(section) {
             {{ section }}
             </button>
         </div>
-    </div>
 
-    <!-- <SmallArchCard/> -->
+        <Transition
+            name="section-switch"
+            mode="out-in"
+        >
+            <div class="archCardArea" :key="activeSection">
+                
+                <BigArchCard 
+                    :idArch="arch.id"
+                    v-for="(arch) in sectionDataList[activeSection]"
+                    :key="arch.id"
+                    class="archCardItem"
+                    :style="{
+                        '--card-index': index
+                    }"
+                />
+            </div>
+        </Transition>
+    </div>
 
 </template>
 
@@ -40,8 +70,6 @@ function changeSection(section) {
         width: 316px;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
-
         overflow-y: auto;
         scrollbar-color:#C8BBA8 transparent;
         padding: 0px 10px 10px 5px;
@@ -52,6 +80,7 @@ function changeSection(section) {
         width: 100%;
         
         display: flex;
+        justify-content: space-between;
         border-bottom: 1px solid #EDE8E0;
     }
     
@@ -105,5 +134,116 @@ function changeSection(section) {
         transform: translateX(-50%) scaleX(1);
     }
 
+    .archCardArea{
+        margin: 10px 0;
+        display: flex;   
+        flex-direction: column;   
+        align-items: center;
+        gap:15px;  
+        flex:1;
+        min-height: 0;
+        width: 100%;
+
+
+        overflow-x: hidden;
+        overflow-y: auto;
+        
+        scrollbar-color:#C8BBA8 transparent;
+    }
+
+    .archCardArea .archCardItem{
+        position: relative;
+
+        flex: 0 0 135px;
+
+        width: 252px;
+        height: 135px;
+        min-height: 135px;
+    }
+
+    .archCardItem :deep(.bigArchCard) {
+        position: relative;
+
+        width: 252px;
+        height: 135px;
+        min-height: 135px;
+
+        flex-shrink: 0;
+    }
     
+
+
+    .section-switch-enter-active,
+    .section-switch-leave-active {
+        transition:
+            opacity 0.12s ease-out,
+            transform 0.16s cubic-bezier(
+            0.22,
+            1,
+            0.36,
+            1
+            ),
+            filter 0.12s ease-out;
+    }
+
+    .section-switch-enter-from {
+        opacity: 0;
+
+        transform:
+            translateX(6px)
+            translateY(2px);
+
+        filter: blur(1px);
+    }
+
+    .section-switch-enter-to {
+        opacity: 1;
+        transform: translate(0, 0);
+        filter: blur(0);
+    }
+
+    .section-switch-leave-from {
+        opacity: 1;
+        transform: translate(0, 0);
+        filter: blur(0);
+    }
+
+    .section-switch-leave-to {
+        opacity: 0;
+
+        transform:
+            translateX(-5px)
+            translateY(-1px);
+
+        filter: blur(0.8px);
+    }
+
+    .section-switch-enter-active .archCardItem {
+        animation:
+            arch-card-enter
+            0.2s
+            cubic-bezier(0.22, 1, 0.36, 1)
+            both;
+
+        animation-delay:
+            calc(var(--card-index) * 15ms);
+    }
+
+    @keyframes arch-card-enter {
+        from {
+            opacity: 0;
+
+            transform:
+            translateY(6px)
+            scale(0.99);
+        }
+
+        to {
+            opacity: 1;
+
+            transform:
+            translateY(0)
+            scale(1);
+        }
+    }
 </style>

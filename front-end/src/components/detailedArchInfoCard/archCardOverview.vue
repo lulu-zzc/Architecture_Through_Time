@@ -4,8 +4,6 @@ import { usedetailedArchInfoListStore } from '@/stores/detailedArchInfoListStore
 
 const detailedArchInfoListStore=usedetailedArchInfoListStore();
 
-
-
 const props = defineProps({
     arch: {
         type: Object,
