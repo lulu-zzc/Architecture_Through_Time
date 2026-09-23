@@ -9,7 +9,7 @@ import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore';
 
 const logInAndSignUpStore=useLogInAndSignUpStore();
 const router = useRouter();
-const imageUrl ='https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/logInAndSignUpPageImage.png';
+const imageUrl ='@/assets/logInAndSignUpPageImage.png';
 
 onMounted(() => {
     const image = new Image();
@@ -25,7 +25,7 @@ onMounted(() => {
         <main>
             <LogInForm v-if="logInAndSignUpStore.accountState==logInAndSignUpStore.ACCOUNT_STATE.LOGIN"/> 
             <SignUpForm v-if="logInAndSignUpStore.accountState==logInAndSignUpStore.ACCOUNT_STATE.SIGNUP"/> 
-            <img src="https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/logInAndSignUpPageImage.png" title="world-map"> 
+            <img src="@/assets/logInAndSignUpPageImage.png" title="world-map"> 
         </main>
     </div>
     

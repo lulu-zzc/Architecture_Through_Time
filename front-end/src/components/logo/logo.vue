@@ -3,7 +3,7 @@
 
 <template>
     <div class="logo"> 
-        <img src='https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/website%20logo.png' alt="architecture through time logo">
+        <img src='@/assets/websiteLogo.png' alt="architecture through time logo">
         <div class="title"> 
             <span>ARCHITECTURE </span>
             <span>THROUGH TIME</span>

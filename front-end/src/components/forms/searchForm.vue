@@ -157,7 +157,7 @@ const closeDetailedArchCard=()=>{
 
             <!-- no searching results -->
             <div class="noSearchResult" v-show="resultArchList.length===0">
-                <img src="https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/no%20searching%20result.jpg" alt="NO Results">
+                <img src="@/assets/noSearchingResult.jpg" alt="NO Results">
                 <div class="noResultTitle">No results for “{{searchName}}”</div>
                 <div class="noResultNote">Check the spelling, try a more common name,</div>
                 <div class="noResultNote">or search by style or place.</div>

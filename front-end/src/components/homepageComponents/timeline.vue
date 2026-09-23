@@ -284,7 +284,7 @@ function onHandleKeydown(handle, event) {
 
   position: fixed;
   top: clamp(72px, 10.5dvh, 95px);
-  left: 35px;
+  left: 80px;
   box-sizing: border-box;
   font-family: 'Inria Serif', serif;
 }

@@ -106,7 +106,7 @@ const startDrag = (event) => {
 
             <div class="achievementCard">
                 <div class="achievementIcon">
-                    <img src="https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/Heart%20icon%20for%20UserCard.png" alt="like-heart Icon">
+                    <img src="@/assets/heartIconForUserCard.png" alt="like-heart Icon">
                 </div>
                 <div class="num">7</div>
                 <div class="description">Photos Liked</div>

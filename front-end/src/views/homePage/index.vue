@@ -3,7 +3,7 @@ import HeaderWithUser from '@/components/headers/headerWithUser.vue';
 import Timeline from '@/components/homepageComponents/timeline.vue'
 import StyleSelector from '@/components/homepageComponents/styleSelector.vue';
 import smallArchCard from '@/components/basicArchCard/smallArchCard.vue';
-import ThreeDEarthMap from '@/components/homepageComponents/3DEarthMap.vue';
+import ThreeDEarthMap from '@/components/homepageComponents/threeDEarthMap.vue';
 
 
 </script>
@@ -25,15 +25,17 @@ import ThreeDEarthMap from '@/components/homepageComponents/3DEarthMap.vue';
   flex-direction: column;
   width: 100%;
   min-height: 100dvh;
-  background-image: url('https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/HomePage%20background.png');
+  background-image: url('@/assets/homePageBackground.png');
     background-position: center;
     background-repeat: no-repeat;
     background-size: cover;
 }
 
 .mainArea{
-    height: calc(100vh - 50px);
+    /* height: calc(100vh - 50px); */
     width: 100%;
+    height: 100vh;
 }
+
 
 </style>

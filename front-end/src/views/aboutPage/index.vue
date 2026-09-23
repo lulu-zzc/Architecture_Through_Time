@@ -11,7 +11,7 @@ function jumpBack(){
     <body>
         <button @click="jumpBack()"><el-icon><DArrowLeft /></el-icon></button>
         <div class="header">
-            <img src='https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/website%20logo.png' alt="architecture through time logo">
+            <img src='@/assets/websiteLogo.png' alt="architecture through time logo">
             <div class="title">About Architecture Through Time</div>
             <div class="subtitle">We are dedicated to making the history of architecture accessible and engaging through an</div>
             <div class="subtitle">interactive map-based journey across time and the world.</div>
@@ -32,7 +32,7 @@ function jumpBack(){
 
                 <div class="contactCard">
                     <div class="contactLogo">
-                        <img src="https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/Instagram%20logo.png" alt="Instagram Logo">
+                        <img src="@/assets/instagramLogo.png" alt="Instagram Logo">
                     </div>
                     <div class="contactInfo">
                         <div class="contactName">INSTAGRAM</div>

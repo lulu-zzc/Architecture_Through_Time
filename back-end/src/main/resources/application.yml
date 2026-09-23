@@ -2,10 +2,10 @@ spring:
   application:
     name: architecture-map
   datasource:
-    url: ...
+    url: jdbc:mysql://localhost:3306/architecture-history-map
     driver-class-name: com.mysql.cj.jdbc.Driver
-    username: ...
-    password: ...
+    username: root
+    password: REMOVED_OLD_PASSWORD
 
 mybatis:
   configuration:
@@ -21,5 +21,5 @@ logging:
 aliyun:
   oss:
     endpoint: https://oss-us-west-1.aliyuncs.com
-    bucket: ...
-    region: ...
+    bucket: architecture-history-map-web
+    region: us-west-1

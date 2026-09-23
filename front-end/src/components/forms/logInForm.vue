@@ -7,12 +7,12 @@ const logInAndSignUpStore=useLogInAndSignUpStore();
 <template>
     <div class="form">
         <div class="formLogo">
-            <img src="https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/src/website%20logo.png" title="architecture through time logo">
+            <img src="@/assets/websiteLogo.png" title="architecture through time logo">
         </div>
 
         <div class="formTitle">
             <div>Welcome</div>
-            <div>Sign in to your account to continue exploring</div>
+            <div>Log in to your account to continue exploring</div>
         </div>
 
         <div class="formColumn">
