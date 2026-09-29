@@ -45,17 +45,18 @@ const selectedStyleIds = ref(new Set())
 let selectionInitialized = false
 
 watch(
-  styles,
-  (styleList) => {
-    if (selectionInitialized || styleList.length === 0) return
+    styles,
+    (styleList) => {
+        if (selectionInitialized || styleList.length === 0) return
 
-    selectedStyleIds.value = new Set(
-      styleList.map((style) => style.id),
-    )
+        const ids = styleList.map(style => style.id)
 
-    selectionInitialized = true
-  },
-  { immediate: true },
+        selectedStyleIds.value = new Set(ids)
+        selectionInitialized = true
+
+        emit('change', ids)
+    },
+    { immediate: true }
 )
 
 const currentIndex = ref(cloneCount.value)

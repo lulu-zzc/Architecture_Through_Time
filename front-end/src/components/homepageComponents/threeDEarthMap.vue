@@ -1,0 +1,1732 @@
+<style scoped>
+    .archival-globe {
+      --paper: #ece2d8;
+      --paper-shadow: #e3d3bf;
+      --ink: #4b4034;
+      position: relative;
+      width: 100%;
+      height: 100%;
+      min-width: 280px;
+      min-height: 420px;
+      overflow: hidden;
+      color: var(--ink);
+      font-family: Georgia, 'Times New Roman', serif;
+      isolation: isolate;
+
+      top: -50px;
+      bottom: 0;
+      z-index: 2000;
+    }
+
+    .archival-globe,
+    .archival-globe * {
+      box-sizing: border-box;
+    }
+
+    /* Very low-opacity paper grain and fibres. */
+    .archival-globe::before,
+    .archival-globe::after {
+      content: '';
+      position: absolute;
+      z-index: 0;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .archival-globe::before {
+      opacity: 0.11;
+      mix-blend-mode: multiply;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 190 190' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.67' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.24'/%3E%3C/svg%3E");
+    }
+
+    .archival-globe::after {
+      opacity: 0.16;
+      background:
+        repeating-linear-gradient(7deg, transparent 0 28px, rgb(91 70 48 / 2.2%) 29px, transparent 30px 63px),
+        repeating-linear-gradient(97deg, transparent 0 46px, rgb(255 255 255 / 11%) 47px, transparent 49px 92px);
+    }
+
+    .globe-stage,
+    .canvas-host,
+    .marker-layer {
+      position: absolute;
+      inset: 0;
+    }
+
+    .globe-stage {
+      z-index: 1;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    /* Wide, soft floor shadow beneath the globe. */
+    .globe-stage::before {
+      content: '';
+      position: absolute;
+      z-index: 0;
+      left: 69%;
+      top: 92%;
+      width: min(76%, 1080px);
+      height: min(13%, 94px);
+      transform: translate(-50%, -50%);
+      border-radius: 50%;
+      background: radial-gradient(ellipse, rgb(73 54 36 / 15%) 0%, rgb(113 84 56 / 7%) 46%, transparent 75%);
+      filter: blur(22px);
+      pointer-events: none;
+    }
+
+    .canvas-host {
+      z-index: 1;
+      cursor: grab;
+    }
+
+    .canvas-host:active { cursor: grabbing; }
+
+    :deep(.canvas-host canvas) {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+    }
+
+    .marker-layer {
+      z-index: 2;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    :deep(.marker-button) {
+      position: absolute;
+      width: 28px;
+      height: 28px;
+      margin: -14px 0 0 -14px;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      outline: none;
+      background: transparent;
+      cursor: pointer;
+      pointer-events: auto;
+    }
+
+    :deep(.marker-button:focus-visible) {
+      box-shadow:
+        0 0 0 1px rgb(255 250 243 / 96%),
+        0 0 0 3px rgb(169 149 120 / 62%),
+        0 0 14px rgb(188 149 96 / 28%);
+    }
+
+    .load-status {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      margin: -1px;
+      padding: 0;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    :deep(.no-webgl) {
+      display: grid;
+      position: absolute;
+      z-index: 5;
+      inset: 0;
+      padding: 28px;
+      place-items: center;
+      background: var(--paper);
+      color: var(--ink);
+      text-align: center;
+    }
+
+    @media (max-width: 820px) {
+      .globe-stage::before {
+        left: 50%;
+        top: 72%;
+        width: 88%;
+        height: 8%;
+      }
+
+      :deep(.marker-button) {
+        width: 24px;
+        height: 24px;
+        margin: -12px 0 0 -12px;
+      }
+    }
+</style>
+
+<template>
+  <section ref="globeShellRef" class="archival-globe" aria-label="Interactive archival relief globe">
+    <div class="globe-stage">
+      <div ref="canvasHostRef" class="canvas-host"></div>
+      <div ref="markerLayerRef" class="marker-layer" aria-label="Architecture location buttons"></div>
+      <div ref="loadStatusRef" class="load-status" aria-live="polite">Loading geographic archive…</div>
+    </div>
+  </section>
+</template>
+
+<script setup>
+    import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+    import * as THREE from 'three'
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+    import { Line2 } from 'three/addons/lines/Line2.js'
+    import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
+    import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
+
+    // Bind the existing controls' state in the parent; DOM positions are not guessed.
+    const props = defineProps({
+      startYear: { type: Number, default: null },
+      endYear: { type: Number, default: null },
+      minYear: { type: Number, default: 1100 },
+      maxYear: { type: Number, default: () => new Date().getFullYear() },
+      selectedStyleIds: { type: Array, default: () => [] },
+      buildings: { type: Array, default: () => [] },
+    })
+
+    const emit = defineEmits(['marker-select'])
+    const globeShellRef = ref(null)
+    const canvasHostRef = ref(null)
+    const markerLayerRef = ref(null)
+    const loadStatusRef = ref(null)
+    let disposeScene = () => {}
+
+    onMounted(() => {
+
+    /* ------------------------------------------------------------------
+       Main art-direction controls
+       ------------------------------------------------------------------ */
+
+    const PALETTE = {
+      // Coastline / side shadow
+      landSide: 0xBFA98A,
+
+      // Map line details
+      border: 0x6a523b,     // engraved brown line
+      river: 0x5f4a35,       // softer warm river line
+
+      // Decorative lines / active effects
+      gold: 0xC49A5C,       // antique gold
+      goldDeep: 0x9A7042,   // darker old-gold for route lines
+    }
+
+    const STYLE_MARKER_PALETTE = {
+      1: { coreLightest: '#F0D050', coreLight: '#F0D050', coreMid: '#C8A020', coreDark: '#605000', coreDeep: '#605000', haloInner: '#C8A020', haloMiddle: '#C8A020', haloOuter: '#C8A020', stem: '#C8A020' },
+      2: { coreLightest: '#F8E8C0', coreLight: '#F8E8C0', coreMid: '#C8A878', coreDark: '#685020', coreDeep: '#685020', haloInner: '#C8A878', haloMiddle: '#C8A878', haloOuter: '#C8A878', stem: '#C8A878' },
+      3: { coreLightest: '#F0B850', coreLight: '#F0B850', coreMid: '#C87820', coreDark: '#583000', coreDeep: '#583000', haloInner: '#C87820', haloMiddle: '#C87820', haloOuter: '#C87820', stem: '#E07828' },
+      4: { coreLightest: '#FFAA78', coreLight: '#FFAA78', coreMid: '#D06838', coreDark: '#701800', coreDeep: '#701800', haloInner: '#D06838', haloMiddle: '#D06838', haloOuter: '#D06838', stem: '#C45A18' },
+      5: { coreLightest: '#FFF0A0', coreLight: '#FFF0A0', coreMid: '#E8C040', coreDark: '#906800', coreDeep: '#906800', haloInner: '#E8C040', haloMiddle: '#E8C040', haloOuter: '#E8C040', stem: '#E8C040' },
+      6: { coreLightest: '#F08898', coreLight: '#F08898', coreMid: '#C03858', coreDark: '#600020', coreDeep: '#600020', haloInner: '#C03858', haloMiddle: '#C03858', haloOuter: '#C03858', stem: '#C03858' },
+    }
+    const DEFAULT_STYLE_MARKER_PALETTE = { coreLightest: '#F08898', coreLight: '#F08898', coreMid: '#C03858', coreDark: '#600020', coreDeep: '#600020', haloInner: '#C03858', haloMiddle: '#C03858', haloOuter: '#C03858', stem: '#C03858' }
+
+    const GLOBE_RADIUS = 2.4
+    const LAND_BASE_OFFSET = 0.008
+    const TERRAIN_DISPLACEMENT_SCALE = 0.15
+
+    // PBR surface controls are independent of the global terrain displacement.
+    const USE_PLASTER_ALBEDO = true
+    const PLASTER_REPEAT_X = 2.5
+    const PLASTER_REPEAT_Y = 2.5
+    const LAND_PLASTER_BUMP_SCALE = 0.013
+    const OCEAN_PLASTER_BUMP_SCALE = 0.0005
+
+    const LAND_COLOR = 0xfcebd5
+    const OCEAN_COLOR = 0xd5b78d
+
+    const GLOBE_TEXTURE_ROTATION_Y = 450
+    const FLIP_GLOBAL_TEXTURE_Y = true
+    const DESKTOP_DIAMETER_RATIO = 1.1
+    const DESKTOP_CENTER_X = 0.65
+    const DESKTOP_CENTER_Y = 0.59
+    const AUTO_ROTATE_SPEED = 0.8
+    const AUTO_ROTATE_RESUME_DELAY = 1000
+
+    const ORBIT_COLORS = {
+      faint: 0xbca583,
+      normal: 0xb18c5e,
+      active: 0xc49a62,
+      deep: 0x94714a,
+    }
+    const ORBIT_VISUALS = {
+      faintOpacity: 0.20,
+      normalOpacity: 0.38,
+      activeOpacity: 0.62,
+      faintWidth: 0.85,
+      normalWidth: 1.4,
+      strongWidth: 1.9,
+      activeWidth: 2.4,
+      animationMultiplier: 1.0,
+      nodeOpacity: 0.68,
+    }
+
+    const TEXTURES = {
+      terrain: '/textures/globe/terrain-height-4096.png',
+      landMask: '/textures/globe/land-mask-4096.png',
+      borders: '/textures/globe/borders-4096.png',
+      rivers: '/textures/globe/rivers-4096.png',
+    }
+
+    // These files exist directly under public/textures/globe (no pbr subfolder).
+    const PBR_TEXTURES = {
+      albedo: '/textures/globe/white_plaster_02_diff_2k.jpg',
+      surfaceHeight: '/textures/globe/white_plaster_02_disp_2k.png',
+      roughness: '/textures/globe/white_plaster_02_rough_2k.jpg',
+    }
+
+    const canvasHost = canvasHostRef.value
+    const globeShell = globeShellRef.value
+    const markerLayer = markerLayerRef.value
+    const loadStatus = loadStatusRef.value
+
+    if (!canvasHost || !globeShell || !markerLayer || !loadStatus) return
+
+    let disposed = false
+    let frameId = 0
+    let autoRotateTimer = 0
+    let responsiveMarkerScale = 1
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let reducedMotion = motionPreference.matches
+
+    const scene = new THREE.Scene()
+    const camera = new THREE.OrthographicCamera(-4, 4, 3, -3, 0.1, 50)
+    camera.position.set(0, 0.10, 9)
+
+    let renderer
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: true,
+        powerPreference: 'high-performance',
+      })
+    } catch (error) {
+      canvasHost.innerHTML = '<div class="no-webgl">WebGL is unavailable in this browser.</div>'
+      throw error
+    }
+
+    renderer.setClearColor(0x000000, 0)
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
+    renderer.outputColorSpace = THREE.SRGBColorSpace
+    renderer.toneMapping = THREE.ACESFilmicToneMapping
+    renderer.toneMappingExposure = 1.12
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFShadowMap
+    renderer.domElement.tabIndex = 0
+    renderer.domElement.setAttribute('role', 'img')
+    renderer.domElement.setAttribute('aria-label', 'Rotatable three-dimensional ivory relief globe with architecture markers')
+    canvasHost.appendChild(renderer.domElement)
+
+    const controls = new OrbitControls(camera, renderer.domElement)
+    controls.enableDamping = true
+    controls.dampingFactor = 0.07
+    controls.enablePan = false
+    controls.enableZoom = true
+    controls.zoomSpeed = 0.30
+    controls.rotateSpeed = 0.34
+    controls.minZoom = 0.78
+    controls.maxZoom = 1.32
+    controls.minPolarAngle = Math.PI * 0.18
+    controls.maxPolarAngle = Math.PI * 0.82
+    controls.autoRotate = !reducedMotion
+    controls.autoRotateSpeed = AUTO_ROTATE_SPEED
+    controls.target.set(0, 0, 0)
+
+    const orbitSystem = new THREE.Group()
+    const globeSystem = new THREE.Group()
+    const oceanSystem = new THREE.Group()
+    const landSystem = new THREE.Group()
+    const routeSystem = new THREE.Group()
+    const markerSystem = new THREE.Group()
+    globeSystem.add(oceanSystem, landSystem, routeSystem, markerSystem)
+    scene.add(orbitSystem, globeSystem)
+
+    /* High ambient fill keeps both hemispheres legible; soft side lights reveal relief. */
+    const hemisphereLight = new THREE.HemisphereLight(0xfff8ee, 0xa89173, 0.95)
+    scene.add(hemisphereLight)
+
+    const ambientLight = new THREE.AmbientLight(0xfff2e2, 1.05)
+    scene.add(ambientLight)
+
+    const keyLight = new THREE.DirectionalLight(0xffead2, 0.8)
+    keyLight.position.set(-4.5, 6.5, 7.5)
+    keyLight.castShadow = true
+    keyLight.shadow.mapSize.set(1024, 1024)
+    keyLight.shadow.bias = -0.00012
+    keyLight.shadow.normalBias = 0.014
+    scene.add(keyLight)
+
+    const counterLight = new THREE.DirectionalLight(0xfff0dc, 0.8)
+    counterLight.position.set(4.5, -6.5, -7.5)
+    scene.add(counterLight)
+
+    const leftFillLight = new THREE.DirectionalLight(0xfff0dc, 0.8)
+    leftFillLight.position.set(-7.5, 0, 6.5)
+    scene.add(leftFillLight)
+
+    const rightFillLight = new THREE.DirectionalLight(0xfff0dc, 0.8)
+    rightFillLight.position.set(7.5, 0, 6.5)
+    scene.add(rightFillLight)
+
+    const rimLight = new THREE.DirectionalLight(0xd8c2a6, 0.65)
+    rimLight.position.set(5, -1, 4)
+    scene.add(rimLight)
+
+    const fillLight = new THREE.DirectionalLight(0xd8c2a6, 0.42)
+    fillLight.position.set(6, 1, 6)
+    scene.add(fillLight)
+
+    const lowerFill = new THREE.DirectionalLight(0xc6ad8e, 0.34)
+    lowerFill.position.set(-2, -5, 4)
+    scene.add(lowerFill)
+
+    const materialDetailLight = new THREE.DirectionalLight(0xffead4, 0.45)
+    materialDetailLight.position.set(-6, 3, 5)
+    scene.add(materialDetailLight)
+
+    /* Only plaster albedo uses sRGB; the other six textures contain linear data. */
+    const loadingManager = new THREE.LoadingManager()
+    const textureLoader = new THREE.TextureLoader(loadingManager)
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy()
+    let textureLoadFailed = false
+
+    globeSystem.visible = false
+    orbitSystem.visible = false
+
+    loadingManager.onStart = (_url, loaded, total) => {
+      if (!disposed) loadStatus.textContent = `Loading globe textures ${loaded}/${total}…`
+    }
+
+    loadingManager.onProgress = (_url, loaded, total) => {
+      if (!disposed) loadStatus.textContent = `Loading globe textures ${loaded}/${total}…`
+    }
+
+    loadingManager.onError = (url) => {
+      textureLoadFailed = true
+      if (!disposed) loadStatus.textContent = `Unable to load globe texture: ${url}`
+      console.error(`Unable to load globe texture: ${url}`)
+    }
+
+    loadingManager.onLoad = () => {
+      if (disposed || textureLoadFailed) return
+      globeSystem.visible = true
+      orbitSystem.visible = true
+      loadStatus.textContent = 'Globe textures loaded'
+    }
+
+    const loadedTextures = new Set()
+
+    function loadDataTexture(
+      url,
+      { tiled = false, colorSpace = THREE.NoColorSpace } = {},
+    ) {
+      const texture = textureLoader.load(url)
+      loadedTextures.add(texture)
+
+      texture.colorSpace = colorSpace
+      texture.wrapS = THREE.RepeatWrapping
+      texture.wrapT = tiled
+        ? THREE.RepeatWrapping
+        : THREE.ClampToEdgeWrapping
+
+      texture.repeat.set(
+        tiled ? PLASTER_REPEAT_X : 1,
+        tiled ? PLASTER_REPEAT_Y : 1,
+      )
+
+      texture.flipY = tiled ? false : FLIP_GLOBAL_TEXTURE_Y
+      if (!tiled) texture.needsUpdate = true
+
+      texture.anisotropy = Math.min(8, maxAnisotropy)
+      texture.minFilter = THREE.LinearMipmapLinearFilter
+      texture.magFilter = THREE.LinearFilter
+      texture.generateMipmaps = true
+
+      return texture
+    }
+
+    function softenAlbedoTexture(texture, {
+      brightness = 1.28,
+      contrast = 0.42,
+      tint = new THREE.Color(0xf2dec0),
+    } = {}) {
+      texture.onUpdate = () => {
+        const image = texture.image
+        if (!image) return
+
+        const canvas = document.createElement('canvas')
+        canvas.width = image.width
+        canvas.height = image.height
+
+        const ctx = canvas.getContext('2d')
+        ctx.drawImage(image, 0, 0)
+
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+        const data = imageData.data
+
+        for (let i = 0; i < data.length; i += 4) {
+          let r = data[i] / 255
+          let g = data[i + 1] / 255
+          let b = data[i + 2] / 255
+
+          // lower contrast around mid-gray
+          r = 0.5 + (r - 0.5) * contrast
+          g = 0.5 + (g - 0.5) * contrast
+          b = 0.5 + (b - 0.5) * contrast
+
+          // brighten
+          r *= brightness
+          g *= brightness
+          b *= brightness
+
+          // warm tint
+          r = r * 0.001 + tint.r * 0.999
+          g = g * 0.001 + tint.g * 0.999
+          b = b * 0.001 + tint.b * 0.999
+
+          data[i] = Math.min(255, r * 255)
+          data[i + 1] = Math.min(255, g * 255)
+          data[i + 2] = Math.min(255, b * 255)
+        }
+
+        ctx.putImageData(imageData, 0, 0)
+
+        texture.image = canvas
+        texture.needsUpdate = true
+      }
+    }
+
+
+
+    const terrainTexture = loadDataTexture(TEXTURES.terrain)
+    const landMaskTexture = loadDataTexture(TEXTURES.landMask)
+    const bordersTexture = loadDataTexture(TEXTURES.borders)
+    const riversTexture = loadDataTexture(TEXTURES.rivers)
+
+    // Loaded once, then shared by the land and ocean materials; no normal map.
+    const plasterAlbedoTexture = loadDataTexture(PBR_TEXTURES.albedo, {
+      tiled: true,
+      colorSpace: THREE.SRGBColorSpace,
+    })
+
+    softenAlbedoTexture(plasterAlbedoTexture, {
+      brightness: 1.8,
+      contrast: 0.08,
+      tint: new THREE.Color(0xffffff),
+    })
+
+    const plasterBumpTexture = loadDataTexture(PBR_TEXTURES.surfaceHeight, {
+      tiled: true,
+    })
+
+    const plasterRoughnessTexture = loadDataTexture(PBR_TEXTURES.roughness, {
+      tiled: true,
+    })
+
+    const oceanGeometry = new THREE.SphereGeometry(GLOBE_RADIUS, 192, 96)
+    const oceanMaterial = new THREE.MeshStandardMaterial({
+      color: OCEAN_COLOR,
+      map: USE_PLASTER_ALBEDO ? plasterAlbedoTexture : null,
+
+      roughness: 1.0,
+      metalness: 0,
+
+      emissive: LAND_COLOR,
+      emissiveIntensity: 0.008,
+
+      bumpMap: plasterBumpTexture,
+      bumpScale: OCEAN_PLASTER_BUMP_SCALE,
+
+      roughnessMap: plasterRoughnessTexture,
+    })
+
+    const oceanMesh = new THREE.Mesh(oceanGeometry, oceanMaterial)
+    oceanMesh.receiveShadow = true
+    oceanMesh.castShadow = false
+    oceanMesh.renderOrder = 0
+    oceanSystem.add(oceanMesh)
+
+    /* One high-resolution sphere is shared by land, borders and rivers. */
+    const landGeometry = new THREE.SphereGeometry(
+      GLOBE_RADIUS + LAND_BASE_OFFSET,
+      256,
+      128,
+    )
+
+    /* A lower masked shell creates only a restrained warm fringe at coastlines. */
+    const coastShadowGeometry = new THREE.SphereGeometry(
+      GLOBE_RADIUS + LAND_BASE_OFFSET * 0.40,
+      256,
+      128,
+    )
+
+    const coastShadowMaterial = new THREE.MeshStandardMaterial({
+      color: PALETTE.landSide,
+      roughness: 1,
+      metalness: 0,
+      alphaMap: landMaskTexture,
+      alphaTest: 0.02,
+      transparent: true,
+      opacity: 0.13,
+      displacementMap: terrainTexture,
+      displacementScale: TERRAIN_DISPLACEMENT_SCALE,
+      displacementBias: 0,
+      depthWrite: false,
+    })
+
+    const coastShadowMesh = new THREE.Mesh(
+      coastShadowGeometry,
+      coastShadowMaterial,
+    )
+    coastShadowMesh.renderOrder = 1
+    landSystem.add(coastShadowMesh)
+
+    const landMaterial = new THREE.MeshStandardMaterial({
+      color: LAND_COLOR,
+      map: USE_PLASTER_ALBEDO ? plasterAlbedoTexture : null,
+
+      roughness: 1.0,
+      metalness: 0,
+
+      alphaMap: landMaskTexture,
+      alphaTest: 0.45,
+
+      displacementMap: terrainTexture,
+      displacementScale: TERRAIN_DISPLACEMENT_SCALE,
+      displacementBias: 0,
+
+      bumpMap: plasterBumpTexture,
+      bumpScale: LAND_PLASTER_BUMP_SCALE,
+
+      roughnessMap: plasterRoughnessTexture,
+
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+    })
+
+    const landMesh = new THREE.Mesh(landGeometry, landMaterial)
+    landMesh.castShadow = false
+    landMesh.receiveShadow = true
+    landMesh.renderOrder = 2
+    landSystem.add(landMesh)
+
+    const bordersMaterial = new THREE.MeshStandardMaterial({
+      color: PALETTE.border,
+      roughness: 1,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.9,
+      alphaMap: bordersTexture,
+      alphaTest: 0.02,
+      displacementMap: terrainTexture,
+      displacementScale: TERRAIN_DISPLACEMENT_SCALE,
+      displacementBias: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+    })
+
+    const bordersMesh = new THREE.Mesh(landGeometry, bordersMaterial)
+    bordersMesh.renderOrder = 3
+    landSystem.add(bordersMesh)
+
+    const riversMaterial = new THREE.MeshStandardMaterial({
+      color: PALETTE.river,
+      roughness: 1,
+      metalness: 0,
+      transparent: true,
+      opacity: 0.95,
+      alphaMap: riversTexture,
+      alphaTest: 0.01,
+      displacementMap: terrainTexture,
+      displacementScale: TERRAIN_DISPLACEMENT_SCALE,
+      displacementBias: 0,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -3,
+    })
+
+    const riversMesh = new THREE.Mesh(landGeometry, riversMaterial)
+    riversMesh.renderOrder = 4
+    landSystem.add(riversMesh)
+
+    /* Rotate the whole mapped globe so textures, markers and routes stay aligned. */
+    globeSystem.rotation.y = GLOBE_TEXTURE_ROTATION_Y
+
+    /* -90° longitude faces the initial +Z camera, so the Americas appear first. */
+    function latLngToVector3(latitude, longitude, radius = GLOBE_RADIUS) {
+      const phi = THREE.MathUtils.degToRad(90 - latitude)
+      const theta = THREE.MathUtils.degToRad(longitude + 180)
+
+      return new THREE.Vector3(
+        -radius * Math.sin(phi) * Math.cos(theta),
+        radius * Math.cos(phi),
+        radius * Math.sin(phi) * Math.sin(theta),
+      )
+    }
+
+    function makeGraticule() {
+      const positions = []
+      const radius = GLOBE_RADIUS + 0.004
+      const add = (a, b) => positions.push(a.x, a.y, a.z, b.x, b.y, b.z)
+      const ringSteps = 90
+
+      for (let latitude = -60; latitude <= 60; latitude += 30) {
+        for (let step = 0; step < ringSteps; step += 1) {
+          const longitude = -180 + 360 * step / ringSteps
+          const nextLongitude = -180 + 360 * ((step + 1) % ringSteps) / ringSteps
+          add(
+            latLngToVector3(latitude, longitude, radius),
+            latLngToVector3(latitude, nextLongitude, radius),
+          )
+        }
+      }
+
+      // Six complete great-circle meridians replace twelve open pole-to-pole arcs.
+      for (let longitude = -150; longitude <= 0; longitude += 30) {
+        const equator = latLngToVector3(0, longitude, radius)
+        for (let step = 0; step < ringSteps; step += 1) {
+          const angle = Math.PI * 2 * step / ringSteps
+          const nextAngle = Math.PI * 2 * ((step + 1) % ringSteps) / ringSteps
+          const point = new THREE.Vector3(
+            equator.x * Math.cos(angle),
+            radius * Math.sin(angle),
+            equator.z * Math.cos(angle),
+          )
+          const nextPoint = new THREE.Vector3(
+            equator.x * Math.cos(nextAngle),
+            radius * Math.sin(nextAngle),
+            equator.z * Math.cos(nextAngle),
+          )
+          add(point, nextPoint)
+        }
+      }
+
+      const geometry = new THREE.BufferGeometry()
+      geometry.setAttribute(
+        'position',
+        new THREE.Float32BufferAttribute(positions, 3),
+      )
+
+      return new THREE.LineSegments(
+        geometry,
+        new THREE.LineBasicMaterial({
+          color: 0xd7c7b2,
+          transparent: true,
+          opacity: 0.21,
+          depthWrite: false,
+        }),
+      )
+    }
+
+    oceanSystem.add(makeGraticule())
+
+    /* ------------------------------------------------------------------
+       Backend-driven architectural building markers
+       ------------------------------------------------------------------ */
+
+    const markerRecords = new Map()
+    const markerHitTargets = []
+    let selectedMarkerId = null
+    const shouldWarnAboutBuildings = import.meta.env?.DEV === true
+
+    const markerSurfaceRadius = GLOBE_RADIUS
+      + LAND_BASE_OFFSET
+      + TERRAIN_DISPLACEMENT_SCALE * 0.60
+      + 0.030
+
+    // Glow radii are relative to the current 3D core, not copied pixel sizes.
+    const pinRadius = GLOBE_RADIUS * 0.0102
+    const HALO_INNER_RADIUS_SCALE = 1.42
+    const HALO_MIDDLE_RADIUS_SCALE = 2.55
+    const HALO_OUTER_RADIUS_SCALE = 3.85
+    const stemLength = GLOBE_RADIUS * 0.012
+    // Extend only the lower end into the displaced terrain. Depth testing hides
+    // the buried section, so the visible stem meets hills and plains cleanly.
+    const stemSurfaceInset = GLOBE_RADIUS * 0.025
+
+    const pinGeometry = new THREE.SphereGeometry(pinRadius, 18, 14)
+    const stemGeometry = new THREE.CylinderGeometry(
+      0.0023,
+      0.0035,
+      stemLength + stemSurfaceInset,
+      7,
+    )
+    const hitGeometry = new THREE.SphereGeometry(0.078, 12, 10)
+
+    const hitMaterial = new THREE.MeshBasicMaterial({
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      colorWrite: false,
+    })
+
+    const markerVisualCache = new Map()
+
+    // Reusable marker appearance. All three halo materials are shared per style;
+    // the two new outer layers are intentionally much lighter than the inner one.
+    function getMarkerVisual(style, selected) {
+      const styleNumber = Number(style)
+      const paletteKey = Number.isInteger(styleNumber)
+        && Object.prototype.hasOwnProperty.call(STYLE_MARKER_PALETTE, styleNumber)
+        ? styleNumber
+        : 'default'
+
+      if (!markerVisualCache.has(paletteKey)) {
+        const colours = paletteKey === 'default'
+          ? DEFAULT_STYLE_MARKER_PALETTE
+          : STYLE_MARKER_PALETTE[paletteKey]
+
+        function makeHaloMaterial(isSelected, layer) {
+          const layerSettings = {
+            inner: {
+              colour: colours.haloInner,
+              mode: 0,
+              opacity: 1.25,
+              selectedStrength: 1.18,
+            },
+            middle: {
+              colour: colours.haloMiddle,
+              mode: 1,
+              opacity: 0.75,
+              selectedStrength: 1.28,
+            },
+            outer: {
+              colour: colours.haloOuter,
+              mode: 2,
+              opacity: 0.22,
+              selectedStrength: 1.38,
+            },
+          }[layer]
+
+          return new THREE.ShaderMaterial({
+            uniforms: {
+              haloColour: { value: new THREE.Color(layerSettings.colour) },
+              layerMode: { value: layerSettings.mode },
+              layerOpacity: { value: layerSettings.opacity },
+              selectedStrength: {
+                value: isSelected ? layerSettings.selectedStrength : 1.0,
+              },
+            },
+            vertexShader: `
+              varying vec3 vViewNormal;
+              void main() {
+                vViewNormal = normalize(normalMatrix * normal);
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `,
+            fragmentShader: `
+              uniform vec3 haloColour;
+              uniform float layerMode;
+              uniform float layerOpacity;
+              uniform float selectedStrength;
+              varying vec3 vViewNormal;
+
+              float innerGradient(float d) {
+                if (d < 0.30) return mix(0.70, 0.52, smoothstep(0.0, 0.30, d));
+                if (d < 0.56) return mix(0.52, 0.28, smoothstep(0.30, 0.56, d));
+                if (d < 0.76) return mix(0.28, 0.10, smoothstep(0.56, 0.76, d));
+                return mix(0.10, 0.0, smoothstep(0.76, 1.0, d));
+              }
+
+              float middleGradient(float d) {
+                if (d < 0.24) return mix(0.55, 0.42, smoothstep(0.0, 0.24, d));
+                if (d < 0.48) return mix(0.42, 0.25, smoothstep(0.24, 0.48, d));
+                if (d < 0.70) return mix(0.25, 0.10, smoothstep(0.48, 0.70, d));
+                return mix(0.10, 0.0, smoothstep(0.70, 1.0, d));
+              }
+
+              float outerGradient(float d) {
+                if (d < 0.20) return mix(0.35, 0.28, smoothstep(0.0, 0.20, d));
+                if (d < 0.42) return mix(0.28, 0.18, smoothstep(0.20, 0.42, d));
+                if (d < 0.62) return mix(0.18, 0.09, smoothstep(0.42, 0.62, d));
+                if (d < 0.78) return mix(0.09, 0.03, smoothstep(0.62, 0.78, d));
+                return mix(0.03, 0.0, smoothstep(0.78, 0.96, d));
+              }
+
+              void main() {
+                // Projected distance from the spherical shell's visual centre.
+                float d = length(vViewNormal.xy);
+                if (d >= 1.0) discard;
+                float gradient = layerMode < 0.5
+                  ? innerGradient(d)
+                  : (layerMode < 1.5 ? middleGradient(d) : outerGradient(d));
+                float alpha = gradient * layerOpacity * selectedStrength;
+                gl_FragColor = vec4(haloColour, min(alpha, 0.70));
+                #include <colorspace_fragment>
+              }
+            `,
+            transparent: true,
+            // Render the rear surface of each shell. It sits behind the opaque
+            // core, so the aura surrounds the silhouette without tinting it.
+            side: THREE.BackSide,
+            depthTest: true,
+            depthWrite: false,
+            toneMapped: false,
+          })
+        }
+
+        const core = new THREE.ShaderMaterial({
+          uniforms: {
+            coreLightest: { value: new THREE.Color(colours.coreLightest) },
+            coreLight: { value: new THREE.Color(colours.coreLight) },
+            coreMid: { value: new THREE.Color(colours.coreMid) },
+            coreDark: { value: new THREE.Color(colours.coreDark) },
+            coreDeep: { value: new THREE.Color(colours.coreDeep) },
+          },
+          vertexShader: `
+            varying vec3 vViewNormal;
+            void main() {
+              vViewNormal = normalize(normalMatrix * normal);
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: `
+            uniform vec3 coreLightest;
+            uniform vec3 coreLight;
+            uniform vec3 coreMid;
+            uniform vec3 coreDark;
+            uniform vec3 coreDeep;
+            varying vec3 vViewNormal;
+
+            vec3 coreGradient(float t) {
+              if (t < 0.10) {
+                return mix(coreLightest, coreLight, smoothstep(0.0, 0.10, t));
+              }
+              if (t < 0.50) {
+                return mix(coreLight, coreMid, smoothstep(0.10, 0.50, t));
+              }
+              if (t < 0.76) {
+                return mix(coreMid, coreDark, smoothstep(0.50, 0.76, t));
+              }
+              return mix(coreDark, coreDeep, smoothstep(0.76, 1.0, t));
+            }
+
+            void main() {
+              // CSS gradient centre: 32% 28%, converted to camera-facing space.
+              vec2 faceUv = vViewNormal.xy * 0.5 + 0.5;
+              float d = clamp(distance(faceUv, vec2(0.32, 0.72)) / 0.92, 0.0, 1.0);
+              vec3 colour = coreGradient(d);
+              float edge = pow(1.0 - max(vViewNormal.z, 0.0), 2.0);
+              colour = mix(colour, coreDeep, edge * 0.16);
+              gl_FragColor = vec4(colour, 1.0);
+              #include <colorspace_fragment>
+            }
+          `,
+          toneMapped: false,
+        })
+        const stem = new THREE.MeshStandardMaterial({
+          color: colours.stem,
+          roughness: 0.58,
+          metalness: 0.16,
+        })
+        const normal = {
+          core,
+          stem,
+          haloInner: makeHaloMaterial(false, 'inner'),
+          haloMiddle: makeHaloMaterial(false, 'middle'),
+          haloOuter: makeHaloMaterial(false, 'outer'),
+        }
+        const active = {
+          core,
+          stem,
+          haloInner: makeHaloMaterial(true, 'inner'),
+          haloMiddle: makeHaloMaterial(true, 'middle'),
+          haloOuter: makeHaloMaterial(true, 'outer'),
+        }
+        markerVisualCache.set(paletteKey, { normal, active })
+      }
+
+      const visual = markerVisualCache.get(paletteKey)
+      return selected ? visual.active : visual.normal
+    }
+
+    function applyMarkerVisual(record, style, selected) {
+      const visual = getMarkerVisual(style, selected)
+      if (record.visual === visual) return
+      record.pin.material = visual.core
+      record.stem.material = visual.stem
+      record.haloInner.material = visual.haloInner
+      record.haloMiddle.material = visual.haloMiddle
+      record.haloOuter.material = visual.haloOuter
+      record.visual = visual
+    }
+
+    const markerForward = new THREE.Vector3(0, 0, 1)
+
+    function warnAboutBuilding(reason, building) {
+      if (!shouldWarnAboutBuildings) return
+      console.warn(
+        `[VintageGlobe] Skipping building marker: ${reason}`,
+        building,
+      )
+    }
+
+    function normalizeBuildings(buildings) {
+      const normalized = new Map()
+
+      for (const building of Array.isArray(buildings) ? buildings : []) {
+        const id = building?.id
+        const validId = (typeof id === 'number' && Number.isFinite(id))
+          || (typeof id === 'string' && id.trim().length > 0)
+        const rawLatitude = building?.latitude
+        const rawLongitude = building?.longitude
+        const validLatitudeType = typeof rawLatitude === 'number'
+          || (typeof rawLatitude === 'string' && rawLatitude.trim().length > 0)
+        const validLongitudeType = typeof rawLongitude === 'number'
+          || (typeof rawLongitude === 'string' && rawLongitude.trim().length > 0)
+        const latitude = Number(rawLatitude)
+        const longitude = Number(rawLongitude)
+
+        if (!validId) {
+          warnAboutBuilding('id must be a finite number or non-empty string', building)
+          continue
+        }
+        if (
+          !validLatitudeType
+          || !Number.isFinite(latitude)
+          || latitude < -90
+          || latitude > 90
+        ) {
+          warnAboutBuilding('latitude must be a finite value between -90 and 90', building)
+          continue
+        }
+        if (
+          !validLongitudeType
+          || !Number.isFinite(longitude)
+          || longitude < -180
+          || longitude > 180
+        ) {
+          warnAboutBuilding('longitude must be a finite value between -180 and 180', building)
+          continue
+        }
+        if (normalized.has(id)) {
+          warnAboutBuilding(`duplicate id ${String(id)}`, building)
+          continue
+        }
+
+        normalized.set(id, {
+          ...building,
+          id,
+          latitude,
+          longitude,
+          name: typeof building.name === 'string' && building.name.trim()
+            ? building.name
+            : `Building ${String(id)}`,
+        })
+      }
+
+      return normalized
+    }
+
+    function markerPhaseFromId(id) {
+      let hash = 2166136261
+      for (const character of String(id)) {
+        hash = Math.imul(hash ^ character.charCodeAt(0), 16777619) >>> 0
+      }
+      return (hash % 1000) / 1000
+    }
+
+    function positionMarkerGroup(group, building) {
+      const normal = latLngToVector3(
+        building.latitude,
+        building.longitude,
+        1,
+      ).normalize()
+
+      group.position.copy(normal).multiplyScalar(markerSurfaceRadius)
+      group.quaternion.setFromUnitVectors(markerForward, normal)
+    }
+
+    function createMarker(building) {
+      const group = new THREE.Group()
+      positionMarkerGroup(group, building)
+      markerSystem.add(group)
+
+      const selected = building.id === selectedMarkerId
+      const visual = getMarkerVisual(building.style, selected)
+      const pinOffset = stemLength + pinRadius * 0.72
+      const halo = new THREE.Group()
+      halo.position.z = pinOffset
+
+      const haloOuter = new THREE.Mesh(pinGeometry, visual.haloOuter)
+      haloOuter.scale.setScalar(HALO_OUTER_RADIUS_SCALE)
+      haloOuter.renderOrder = 1
+      halo.add(haloOuter)
+
+      const haloMiddle = new THREE.Mesh(pinGeometry, visual.haloMiddle)
+      haloMiddle.scale.setScalar(HALO_MIDDLE_RADIUS_SCALE)
+      haloMiddle.renderOrder = 2
+      halo.add(haloMiddle)
+
+      const haloInner = new THREE.Mesh(pinGeometry, visual.haloInner)
+      haloInner.scale.setScalar(HALO_INNER_RADIUS_SCALE)
+      haloInner.renderOrder = 3
+      halo.add(haloInner)
+      group.add(halo)
+
+      const stem = new THREE.Mesh(stemGeometry, visual.stem)
+      stem.rotation.x = Math.PI / 2
+      stem.position.z = (stemLength - stemSurfaceInset) * 0.5
+      group.add(stem)
+
+      const pin = new THREE.Mesh(pinGeometry, visual.core)
+      pin.position.z = pinOffset
+      pin.castShadow = true
+      group.add(pin)
+
+      const hit = new THREE.Mesh(hitGeometry, hitMaterial)
+      hit.position.copy(pin.position)
+      hit.userData.markerId = building.id
+      group.add(hit)
+      markerHitTargets.push(hit)
+
+      const button = document.createElement('button')
+      button.className = 'marker-button'
+      button.type = 'button'
+      button.setAttribute('aria-label', `Select ${building.name}`)
+      button.setAttribute('aria-pressed', String(building.id === selectedMarkerId))
+      markerLayer.appendChild(button)
+
+      const handleClick = () => selectMarker(building.id)
+      button.addEventListener('click', handleClick)
+
+      markerRecords.set(building.id, {
+        building,
+        group,
+        halo,
+        haloInner,
+        haloMiddle,
+        haloOuter,
+        stem,
+        pin,
+        hit,
+        button,
+        handleClick,
+        visual,
+        phase: markerPhaseFromId(building.id),
+        selected,
+      })
+    }
+
+    function updateMarker(record, building) {
+      if (
+        record.building.latitude !== building.latitude
+        || record.building.longitude !== building.longitude
+      ) {
+        positionMarkerGroup(record.group, building)
+      }
+
+      record.building = building
+      record.hit.userData.markerId = building.id
+      record.button.setAttribute('aria-label', `Select ${building.name}`)
+      record.selected = building.id === selectedMarkerId
+      record.button.setAttribute('aria-pressed', String(record.selected))
+      applyMarkerVisual(record, building.style, record.selected)
+    }
+
+    function removeMarker(markerId) {
+      const record = markerRecords.get(markerId)
+      if (!record) return
+
+      record.button.removeEventListener('click', record.handleClick)
+      record.button.remove()
+      markerSystem.remove(record.group)
+
+      const hitIndex = markerHitTargets.indexOf(record.hit)
+      if (hitIndex !== -1) markerHitTargets.splice(hitIndex, 1)
+
+      // Marker meshes use shared geometry and per-style cached materials.
+      record.group.clear()
+      markerRecords.delete(markerId)
+    }
+
+    function syncBuildingMarkers(buildings) {
+      const nextBuildings = normalizeBuildings(buildings)
+
+      for (const markerId of [...markerRecords.keys()]) {
+        if (!nextBuildings.has(markerId)) removeMarker(markerId)
+      }
+
+      nextBuildings.forEach((building, markerId) => {
+        const record = markerRecords.get(markerId)
+        if (record) updateMarker(record, building)
+        else createMarker(building)
+      })
+
+      if (selectedMarkerId !== null && !nextBuildings.has(selectedMarkerId)) {
+        selectedMarkerId = null
+        emit('marker-select', null)
+      }
+    }
+
+    // This tracks only marker-relevant fields. It is not a deep watcher, and
+    // keyed reconciliation prevents unchanged markers from being rebuilt.
+    const stopBuildingsWatch = watch(
+      () => JSON.stringify(
+        (Array.isArray(props.buildings) ? props.buildings : []).map((building) => [
+          building?.id,
+          building?.latitude,
+          building?.longitude,
+          building?.name,
+          building?.year,
+          building?.style,
+        ]),
+      ),
+      () => syncBuildingMarkers(props.buildings),
+      { immediate: true },
+    )
+
+    function selectMarker(markerId) {
+      if (!markerRecords.has(markerId)) return
+      selectedMarkerId = markerId
+
+      markerRecords.forEach((record) => {
+        record.selected = record.building.id === markerId
+        record.button.setAttribute('aria-pressed', String(record.selected))
+        applyMarkerVisual(record, record.building.style, record.selected)
+      })
+
+      emit('marker-select', markerId)
+      /* Information-card behaviour intentionally remains unimplemented. */
+    }
+
+    // The backend currently provides no building relationship data, so the
+    // city-to-city route layer intentionally remains empty. Decorative orbit
+    // rings below are independent and continue to render normally.
+
+    /* ------------------------------------------------------------------
+       Independent decorative astrolabe orbits
+       ------------------------------------------------------------------ */
+
+    // a/b and offset are multiples of GLOBE_RADIUS. Every track is a closed ring;
+    // their different proportions, poses, strokes and nodes keep the system irregular.
+    const orbitConfigurations = [
+      { id: 'archive-west', tier: 'faint', a: 1.85, b: 1.35, rx: -0.22, ry: 0.08, rz: 0.10, offset: [-0.03, 0.02, -0.02], dashed: true, dash: 0.04, gap: 0.08, speed: 0.0012, width: 0.90, opacity: 0.90 },
+      { id: 'archive-meridian', tier: 'faint',state: 'timeline', a: 1.34, b: 1.16, rx: -0.85, ry: 1.08, rz: 0.80, offset: [0.02, 0.03, -0.02], dashed: true, dash: 0.065, gap: 0.095, speed: 0, width: 1.0, opacity: 1.0 },
+      { id: 'equator-main', tier: 'normal', state: 'timeline',a: 1.87, b: 1.15, rx: -0.34, ry: 0.12, rz: 0.18, offset: [-0.03, 0.02, -0.01], dashed: true, speed: 0.0024, width: 1.0, opacity: 1.0, nodes: [{ t: 0.51, speed: 0, size: 0.0055 }] },
+      { id: 'survey-oblique', tier: 'normal', state: 'timeline',a: 1.52, b: 1.20, rx: 0.92, ry: -0.55, rz: -0.63, offset: [0.03, 0.02, -0.02], speed: -0.0031, width: 1.12, opacity: 1.12, deep: true, nodes: [{ t: 0.24, speed: 0.016, size: 0.0065 }] },
+     { id: 'polar-oblique', tier: 'normal', a: 1.42, b: 1.18, rx: -1.02, ry: 0.68, rz: 0.73, offset: [-0.02, 0.03, -0.02], dash: 0.055, gap: 0.07, speed: 0.0020, width: 0.90, opacity: 0.86 },
+      { id: 'southern-track', tier: 'normal', state: 'timeline',a: 1.65, b: 1.18, rx: 0.56, ry: 0.92, rz: -0.46, offset: [0.02, -0.03, 0.01], speed: -0.0027, width: 1.18, opacity: 1.20, nodes: [{ t: 0.62, speed: 0, size: 0.0045 }] },
+      { id: 'northern-ring', tier: 'normal', a: 1.26, b: 1.35, rx: -0.66, ry: -0.75, rz: 0.48, offset: [0.02, 0.03, -0.02], dashed: true, dash: 0.03, gap: 0.05, speed: 0.0017, width: 0.95, opacity: 0.92 },
+
+      { id: 'timeline-focus', tier: 'active', a: 1.66, b: 1.1, rx: 0.28, ry: -0.18, rz: -0.24, offset: [-0.03, 0.01, 0.02], dashed: true, speed: -0.0016, opacity: 0.7, nodes: [{ t: 0.72, speed: 0.012, size: 0.0075 }] },
+    ]
+
+    const orbitRecords = []
+    const orbitLineMaterials = new Set()
+    const orbitDotGeometry = new THREE.SphereGeometry(1, 12, 8)
+    const orbitHaloGeometry = new THREE.RingGeometry(1.45, 1.70, 32)
+
+    const orbitDotMaterial = new THREE.MeshBasicMaterial({
+      color: ORBIT_COLORS.active,
+      transparent: true,
+      opacity: ORBIT_VISUALS.nodeOpacity,
+      depthTest: true,
+      depthWrite: false,
+    })
+    const orbitActiveDotMaterial = new THREE.MeshBasicMaterial({
+      color: 0xf3e6ce,
+      transparent: true,
+      opacity: 0.78,
+      depthTest: true,
+      depthWrite: false,
+    })
+    const orbitHaloMaterial = new THREE.MeshBasicMaterial({
+      color: ORBIT_COLORS.active,
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthTest: true,
+      depthWrite: false,
+    })
+
+    // Reuse the caller's vector both during construction and animation.
+    function orbitPoint(config, angle, target) {
+      return target.set(
+        Math.cos(angle) * config.a * GLOBE_RADIUS,
+        Math.sin(angle) * config.b * GLOBE_RADIUS,
+        0,
+      )
+    }
+
+    function createOrbit(config) {
+      const group = new THREE.Group()
+      group.name = config.id
+      group.rotation.set(config.rx, config.ry, config.rz)
+      group.position.set(...config.offset).multiplyScalar(GLOBE_RADIUS)
+
+      const totalAngle = Math.PI * 2
+      const segments = 300
+      const positions = []
+      const point = new THREE.Vector3()
+      for (let step = 0; step < segments; step += 1) {
+        orbitPoint(config, totalAngle * step / segments, point)
+        positions.push(point.x, point.y, point.z)
+      }
+      // Reuse the exact first vertex so even wide/dashed lines close without a seam.
+      positions.push(positions[0], positions[1], positions[2])
+
+      const isActive = config.tier === 'active'
+      const baseWidth = isActive
+        ? Math.max(2.0, ORBIT_VISUALS.strongWidth)
+        : ORBIT_VISUALS[config.tier + 'Width'] * config.width
+      const baseOpacity = isActive
+        ? ORBIT_VISUALS.activeOpacity * 0.82
+        : ORBIT_VISUALS[config.tier + 'Opacity'] * config.opacity
+
+      const geometry = new LineGeometry()
+      geometry.setPositions(positions)
+      const material = new LineMaterial({
+        color: config.deep ? ORBIT_COLORS.deep : ORBIT_COLORS[config.tier],
+        linewidth: baseWidth,
+        worldUnits: false,
+        transparent: true,
+        opacity: baseOpacity,
+        depthTest: !config.foreground,
+        depthWrite: false,
+        dashed: Boolean(config.dashed),
+        dashSize: config.dash ?? 0.045,
+        gapSize: config.gap ?? 0.065,
+        dashScale: 1,
+        alphaToCoverage: false,
+      })
+      material.resolution.set(
+        Math.max(1, globeShell.clientWidth),
+        Math.max(1, globeShell.clientHeight),
+      )
+      orbitLineMaterials.add(material)
+
+      const line = new Line2(geometry, material)
+      line.name = config.id + '-line'
+      line.computeLineDistances()
+      line.renderOrder = config.foreground ? 8 : 5
+      line.frustumCulled = false
+      group.add(line)
+
+      const dots = []
+      for (const node of config.nodes ?? []) {
+        // Unit geometry is shared; scale sets each node's radius.
+        const dot = new THREE.Mesh(
+          orbitDotGeometry,
+          isActive ? orbitActiveDotMaterial : orbitDotMaterial,
+        )
+        dot.scale.setScalar(GLOBE_RADIUS * node.size)
+        dot.renderOrder = 6
+        orbitPoint(config, totalAngle * node.t, dot.position)
+        group.add(dot)
+
+        if (isActive) {
+          const halo = new THREE.Mesh(orbitHaloGeometry, orbitHaloMaterial)
+          halo.renderOrder = 6
+          dot.add(halo)
+        }
+
+        dots.push({
+          mesh: dot,
+          speed: node.speed,
+          phase: node.t * Math.PI * 2,
+        })
+      }
+
+      orbitSystem.add(group)
+      orbitRecords.push({
+        group, config, material, dots, totalAngle,
+        baseWidth, baseOpacity,
+        targetWidth: baseWidth,
+        targetOpacity: baseOpacity,
+        drift: 0,
+        stateOffset: new THREE.Vector3(),
+        targetOffset: new THREE.Vector3(),
+      })
+    }
+    orbitConfigurations.forEach(createOrbit)
+
+    // State changes adjust existing rings, without rebuilding their geometry.
+    function syncOrbitState() {
+      const hasRange = Number.isFinite(props.startYear)
+        && Number.isFinite(props.endYear)
+      const minYear = Number.isFinite(props.minYear) ? props.minYear : 1100
+      const maxYear = Number.isFinite(props.maxYear)
+        ? props.maxYear
+        : new Date().getFullYear()
+      const yearSpan = Math.max(1, maxYear - minYear)
+      const centre = hasRange
+        ? THREE.MathUtils.clamp(((props.startYear + props.endYear) / 2 - minYear) / yearSpan, 0, 1)
+        : 0.5
+      const span = hasRange
+        ? THREE.MathUtils.clamp(Math.abs(props.endYear - props.startYear) / yearSpan, 0, 1)
+        : 1
+
+      // Sorted IDs make a multi-selection's pose independent of click order.
+      const styleIds = [...new Set(props.selectedStyleIds
+        .filter((id) => typeof id === 'string' || typeof id === 'number')
+        .map(String))].sort()
+      let styleHash = 2166136261
+      for (const character of styleIds.join('|')) {
+        styleHash = Math.imul(styleHash ^ character.charCodeAt(0), 16777619) >>> 0
+      }
+      const stylePosition = (styleHash % 1009) / 1008
+
+      for (const record of orbitRecords) {
+        if (!record.config.state) continue
+        const selected = record.config.state === 'timeline' ? hasRange : styleIds.length > 0
+        record.targetWidth = selected ? ORBIT_VISUALS.activeWidth : record.baseWidth
+        record.targetOpacity = selected ? ORBIT_VISUALS.activeOpacity : record.baseOpacity
+        if (record.config.state === 'timeline') {
+          record.targetOffset.set(
+            (1 - span) * 0.18,
+            (centre - 0.5) * 0.30,
+            (centre - 0.5) * 0.24,
+          )
+        } else {
+          record.targetOffset.set(
+            selected ? (stylePosition - 0.5) * 0.24 : 0,
+            selected ? (Math.min(styleIds.length, 8) / 8 - 0.5) * 0.20 : 0,
+            selected ? (stylePosition - 0.5) * 0.28 : 0,
+          )
+        }
+      }
+      // Initial mount and reduced-motion state changes are applied immediately.
+      if (reducedMotion) updateOrbits(0)
+    }
+
+    const stopOrbitStateWatch = watch(
+      () => [
+        props.startYear, props.endYear, props.minYear, props.maxYear,
+        ...props.selectedStyleIds,
+      ],
+      syncOrbitState,
+      { immediate: true },
+    )
+
+    /* ------------------------------------------------------------------
+       Picking, animation and responsive framing
+       ------------------------------------------------------------------ */
+
+    const raycaster = new THREE.Raycaster()
+    const pointer = new THREE.Vector2()
+    const pointerDown = new THREE.Vector2()
+
+    function onPointerDown(event) {
+      pointerDown.set(event.clientX, event.clientY)
+    }
+
+    function onPointerUp(event) {
+      const release = new THREE.Vector2(event.clientX, event.clientY)
+      if (pointerDown.distanceTo(release) > 5) return
+
+      const rect = renderer.domElement.getBoundingClientRect()
+      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
+      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+
+      raycaster.setFromCamera(pointer, camera)
+
+      const first = raycaster.intersectObjects([
+        ...markerHitTargets,
+        landMesh,
+        oceanMesh,
+      ])[0]?.object
+
+      if (first?.userData.markerId !== undefined) {
+        selectMarker(first.userData.markerId)
+      }
+    }
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown)
+    renderer.domElement.addEventListener('pointerup', onPointerUp)
+
+    let controlsInteracting = false
+
+    function pauseAutoRotation() {
+      controlsInteracting = true
+      window.clearTimeout(autoRotateTimer)
+      controls.autoRotate = false
+    }
+
+    function resumeAutoRotationLater() {
+      controlsInteracting = false
+      window.clearTimeout(autoRotateTimer)
+      if (reducedMotion) return
+
+      autoRotateTimer = window.setTimeout(() => {
+        controls.autoRotate = true
+      }, AUTO_ROTATE_RESUME_DELAY)
+    }
+
+    controls.addEventListener('start', pauseAutoRotation)
+    controls.addEventListener('end', resumeAutoRotationLater)
+
+    function onMotionPreferenceChange(event) {
+      reducedMotion = event.matches
+      window.clearTimeout(autoRotateTimer)
+      controls.autoRotate = false
+      if (!reducedMotion && !controlsInteracting) resumeAutoRotationLater()
+      syncOrbitState()
+    }
+    motionPreference.addEventListener('change', onMotionPreferenceChange)
+
+    const projected = new THREE.Vector3()
+    const cameraWorld = new THREE.Vector3()
+    const markerWorld = new THREE.Vector3()
+    const normalWorld = new THREE.Vector3()
+    const toCamera = new THREE.Vector3()
+
+    function updateMarkerButtons() {
+      const width = globeShell.clientWidth
+      const height = globeShell.clientHeight
+      camera.getWorldPosition(cameraWorld)
+
+      markerRecords.forEach((record) => {
+        record.pin.getWorldPosition(projected)
+        record.group.getWorldPosition(markerWorld)
+
+        normalWorld.copy(markerWorld).normalize()
+        toCamera.copy(cameraWorld).sub(projected).normalize()
+
+        const facesCamera = normalWorld.dot(toCamera) > 0.025
+        projected.project(camera)
+
+        const onScreen = projected.z > -1 && projected.z < 1
+          && Math.abs(projected.x) < 1.04 && Math.abs(projected.y) < 1.04
+
+        record.button.hidden = !(facesCamera && onScreen)
+        record.button.disabled = record.button.hidden
+
+        if (!record.button.hidden) {
+          record.button.style.left = `${(projected.x * 0.5 + 0.5) * width}px`
+          record.button.style.top = `${(-projected.y * 0.5 + 0.5) * height}px`
+        }
+      })
+    }
+
+    function updateMarkers(elapsed) {
+      markerRecords.forEach((record) => {
+        record.group.scale.setScalar(responsiveMarkerScale)
+
+        if (!record.selected) {
+          record.halo.scale.setScalar(1)
+          record.pin.scale.setScalar(1)
+          return
+        }
+
+        if (reducedMotion) {
+          record.halo.scale.setScalar(1.07)
+          record.pin.scale.setScalar(1)
+          return
+        }
+
+        record.halo.scale.setScalar(
+          1.07 + Math.sin(elapsed * 0.9 + record.phase * Math.PI * 2) * 0.015,
+        )
+        record.pin.scale.setScalar(1 + Math.sin(elapsed * 1.9) * 0.026)
+      })
+    }
+
+    function updateOrbits(delta) {
+      const motionDelta = reducedMotion ? 0 : delta * ORBIT_VISUALS.animationMultiplier
+      const blend = reducedMotion ? 1 : 1 - Math.exp(-3 * delta)
+      for (const record of orbitRecords) {
+        const { config } = record
+        record.drift = (record.drift + config.speed * motionDelta) % (Math.PI * 2)
+        record.stateOffset.lerp(record.targetOffset, blend)
+        record.group.rotation.set(
+          config.rx + record.stateOffset.x,
+          config.ry + record.stateOffset.y + record.drift,
+          config.rz + record.stateOffset.z,
+        )
+        record.material.linewidth = THREE.MathUtils.lerp(
+          record.material.linewidth, record.targetWidth, blend,
+        )
+        record.material.opacity = THREE.MathUtils.lerp(
+          record.material.opacity, record.targetOpacity, blend,
+        )
+        for (const dot of record.dots) {
+          dot.phase = (dot.phase + dot.speed * motionDelta) % (Math.PI * 2)
+          // Every orbit is closed, so animated nodes wrap continuously at the seam.
+          const t = dot.phase / (Math.PI * 2)
+          orbitPoint(config, record.totalAngle * t, dot.mesh.position)
+        }
+      }
+    }
+
+    function resize() {
+      const width = Math.max(1, globeShell.clientWidth)
+      const height = Math.max(1, globeShell.clientHeight)
+      const compact = width <= 820
+
+      const desiredDiameter = compact
+        ? Math.min(width * 0.94, height * 0.70)
+        : height * DESKTOP_DIAMETER_RATIO
+
+      const centreX = compact ? 0.50 : DESKTOP_CENTER_X
+      const centreY = compact ? 0.51 : DESKTOP_CENTER_Y
+      const frustumHeight = (GLOBE_RADIUS * 2 * height) / desiredDiameter
+      const frustumWidth = frustumHeight * width / height
+
+      /* An asymmetric orthographic frustum creates the editorial right placement. */
+      camera.left = -frustumWidth * centreX
+      camera.right = frustumWidth * (1 - centreX)
+      camera.top = frustumHeight * centreY
+      camera.bottom = -frustumHeight * (1 - centreY)
+      camera.updateProjectionMatrix()
+
+      responsiveMarkerScale = THREE.MathUtils.clamp(
+        desiredDiameter / 850,
+        0.72,
+        1.08,
+      )
+
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75))
+      renderer.setSize(width, height, false)
+      // LineMaterial widths/resolution use CSS pixels; do not multiply by DPR.
+      orbitLineMaterials.forEach((material) => material.resolution.set(width, height))
+      controls.update()
+    }
+
+    const resizeObserver = new ResizeObserver(resize)
+    resizeObserver.observe(globeShell)
+    window.addEventListener('resize', resize)
+    resize()
+
+    let previousTime = performance.now()
+    let elapsedTime = 0
+
+    function animate(now = performance.now()) {
+      if (disposed) return
+
+      frameId = requestAnimationFrame(animate)
+
+      // A queued first RAF can predate a costly texture upload; never run time backward.
+      const delta = THREE.MathUtils.clamp((now - previousTime) / 1000, 0, 0.05)
+      previousTime = now
+      elapsedTime += delta
+
+      controls.update(delta)
+      updateMarkers(elapsedTime)
+      updateOrbits(delta)
+      updateMarkerButtons()
+
+      renderer.render(scene, camera)
+    }
+
+    animate()
+
+    function disposeMaterial(material, disposedTextures) {
+      Object.values(material).forEach((value) => {
+        if (value?.isTexture && !disposedTextures.has(value)) {
+          disposedTextures.add(value)
+          value.dispose()
+        }
+      })
+
+      material.dispose()
+    }
+
+    function cleanup() {
+      if (disposed) return
+      disposed = true
+
+      cancelAnimationFrame(frameId)
+      window.clearTimeout(autoRotateTimer)
+      stopOrbitStateWatch()
+      stopBuildingsWatch()
+      motionPreference.removeEventListener('change', onMotionPreferenceChange)
+
+      // Three.js checks callbacks against undefined when pending images finish.
+      loadingManager.onStart = undefined
+      loadingManager.onProgress = undefined
+      loadingManager.onLoad = undefined
+      loadingManager.onError = undefined
+
+      resizeObserver.disconnect()
+      window.removeEventListener('resize', resize)
+
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown)
+      renderer.domElement.removeEventListener('pointerup', onPointerUp)
+
+      controls.removeEventListener('start', pauseAutoRotation)
+      controls.removeEventListener('end', resumeAutoRotationLater)
+      controls.dispose()
+
+      markerRecords.forEach((record) => {
+        record.button.removeEventListener('click', record.handleClick)
+      })
+      markerLayer.replaceChildren()
+
+      const disposedTextures = new Set()
+      const disposedMaterials = new Set()
+      const disposedGeometries = new Set()
+
+      scene.traverse((object) => {
+        if (object.isLight) object.shadow?.dispose()
+
+        if (object.geometry && !disposedGeometries.has(object.geometry)) {
+          disposedGeometries.add(object.geometry)
+          object.geometry.dispose()
+        }
+
+        const materials = Array.isArray(object.material)
+          ? object.material
+          : [object.material]
+
+        materials.forEach((material) => {
+          if (!material || disposedMaterials.has(material)) return
+          disposedMaterials.add(material)
+          disposeMaterial(material, disposedTextures)
+        })
+      })
+
+      // Shared marker resources might not currently be attached to the scene
+      // when `buildings` is empty, so release them explicitly when needed.
+      for (const geometry of [
+        pinGeometry,
+        stemGeometry,
+        hitGeometry,
+      ]) {
+        if (disposedGeometries.has(geometry)) continue
+        disposedGeometries.add(geometry)
+        geometry.dispose()
+      }
+      const markerMaterials = [hitMaterial]
+      markerVisualCache.forEach(({ normal, active }) => {
+        markerMaterials.push(
+          normal.core,
+          normal.stem,
+          normal.haloInner,
+          normal.haloMiddle,
+          normal.haloOuter,
+          active.haloInner,
+          active.haloMiddle,
+          active.haloOuter,
+        )
+      })
+      for (const material of markerMaterials) {
+        if (disposedMaterials.has(material)) continue
+        disposedMaterials.add(material)
+        disposeMaterial(material, disposedTextures)
+      }
+      markerVisualCache.clear()
+
+      // Also release albedo when the switch is off and no material references it.
+      loadedTextures.forEach((texture) => {
+        if (disposedTextures.has(texture)) return
+        disposedTextures.add(texture)
+        texture.dispose()
+      })
+      loadedTextures.clear()
+      markerRecords.clear()
+      markerHitTargets.length = 0
+      orbitLineMaterials.clear()
+      orbitRecords.length = 0
+
+      renderer.dispose()
+      renderer.forceContextLoss()
+    }
+
+    disposeScene = cleanup
+    })
+
+    onBeforeUnmount(() => {
+      disposeScene()
+    })
+</script>

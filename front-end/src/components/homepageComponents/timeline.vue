@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onMounted } from 'vue'
 
 const props = defineProps({
   /** The first year shown at the top of the timeline. */
@@ -184,6 +184,13 @@ function onHandleKeydown(handle, event) {
   event.preventDefault()
   commitYear(handle, nextYear)
 }
+
+onMounted(()=>{
+  emit('change', {
+    startYear: selectedStart.value,
+    endYear: selectedEnd.value,
+  })
+})
 </script>
 
 <template>
