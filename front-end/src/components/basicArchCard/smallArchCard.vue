@@ -50,13 +50,23 @@ const searchById=async()=>{
     }
 }
 
-searchById();
+const emit = defineEmits(['close'])
+function closeSmallArchCard() {
+  emit('close', props.idArch)
+}
+
+watch(
+  () => props.idArch,
+  () => searchById(),
+  { immediate: true },
+)
+
 </script>
 
 <template>
     <div class="smallArchCard" v-if="!loading && archResult!=null">
         <img class="smallArchCard__frame"
-            :src="detailedArchInfoListStore.getStyleById(archResult.style).borderImage"
+            :src="detailedArchInfoListStore.getStyleById(archResult.style)?.borderImage"
             alt="Architecture card frame"
             aria-hidden="true"
         />  
@@ -69,6 +79,7 @@ searchById();
             <div class="smallArchCard__rightSide">
                 <button class="smallArchCard__close" 
                     :style="{color:detailedArchInfoListStore.getStyleById(archResult.style)?.color || '#C03858'}"
+                    @click.stop="closeSmallArchCard"
                 >
                 ×</button>
                 <section class="smallArchCard__info">
@@ -122,30 +133,46 @@ searchById();
 
 <style scoped>
     .smallArchCard {
+        position: relative;
+        isolation: isolate;
+        display: flex;
+        overflow: hidden;
+
         width: 180px;
         height: 90px;
-        font-family: "Inria Serif", serif;
-        filter: drop-shadow(3px 3px 0 rgb(76 58 42 / 13%));
-        display: flex;
 
-        overflow: hidden;
+        font-family: "Inria Serif", serif;
     }
 
     .smallArchCard__frame {
-        justify-self: center;
-        align-self: center;
+        position: absolute;
+        inset: 0;
+        z-index: 0;
+
         width: 100%;
         height: 100%;
         object-fit: cover;
-        z-index: 0;
     }
 
+    
     .smallArchCard__content {
         position: absolute;
-        z-index: 1;
+        z-index: 2;
+        inset: 0;
+
         display: flex;
         width: 100%;
         height: 100%;
+    }
+
+    .smallArchCard__content::after{
+        content: "";
+        position: absolute;
+        inset: 0px 2px 1px;
+        z-index: 1;
+
+        background: rgba(213, 183, 141, 0.3);
+        pointer-events: none;
     }
 
     .smallArchCard__photo {

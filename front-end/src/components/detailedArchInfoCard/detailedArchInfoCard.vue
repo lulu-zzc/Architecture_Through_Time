@@ -12,7 +12,7 @@ import { usedetailedArchInfoListStore } from '@/stores/detailedArchInfoListStore
 const detailedArchInfoListStore=usedetailedArchInfoListStore();
 
 //closeCard
-const emit = defineEmits('close');
+const emit = defineEmits(['close'])
 
 //query data from back-end
 const props=defineProps({
@@ -127,6 +127,7 @@ const startDrag = (event) => {
 </script>
 
 <template>
+    <Teleport to="body">
     <div 
         ref="detailedArchCard"
         class="detailedArchInfoCard"
@@ -176,17 +177,21 @@ const startDrag = (event) => {
             </div>
         </div>
     </div>
-
+    </Teleport>
 </template>
 
 <style scoped>
     .detailedArchInfoCard{
         position: fixed;
-        width: 380px;
-        height: 600px;
+        z-index: 4000;
+
+        width: min(380px, calc(100vw - 24px));
+        height: min(600px, calc(100dvh - 24px));
+
         border-radius: 16px;
         border: 0.5px solid #C8BBA8;
-        background-color: #FAF6F0;
+        background-color: #F0E6D6;
+        overflow: hidden;
     }
 
     .detailedArchInfoCard .header{
@@ -329,7 +334,7 @@ const startDrag = (event) => {
         all:unset;
         width: 100%;
         height: 76.8px;
-        background-color: #F5F0E8;
+        background-color: #E8DCC9;
 
         font-family: 'Inria Serif', serif;
         color:#8A7D70;
@@ -345,7 +350,7 @@ const startDrag = (event) => {
 
     .detailedArchInfoCard .body .sideBar .sideBarButton.sideBarButton.active{
         border-left: 1.5px solid #C8A830;
-        background-color: #F1ECDF;
+        background-color:  #E2D0B2A1;
         color:#2A2018;
         transform:translateX(3px);
     }

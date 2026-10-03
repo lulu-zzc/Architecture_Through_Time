@@ -64,15 +64,43 @@ watch(
         timer = setTimeout(() => {searchAll()}, 300)
     }
 )
+
+//title disappear when mouse moves
+const introTitleVisible = ref(true)
+
+let pointerStart = null
+const TITLE_DISMISS_DISTANCE = 24
+
+function handlePagePointerMove(event) {
+    if (event.pointerType !== 'mouse' || !introTitleVisible.value) return
+
+    if (!pointerStart) {
+        pointerStart = { x: event.clientX, y: event.clientY }
+        return
+    }
+
+    const dx = event.clientX - pointerStart.x
+    const dy = event.clientY - pointerStart.y
+
+    if (Math.hypot(dx, dy) >= TITLE_DISMISS_DISTANCE) {
+        introTitleVisible.value = false
+    }
+} 
 </script>
 
 <template>
-    <div class="home-page">
+    <div class="home-page" @pointermove="handlePagePointerMove">
         <div class="header-layer">
             <HeaderWithUser />
         </div>
         <div class="mainArea"> 
-            
+            <Transition name="intro-title">
+                <h1 v-if="introTitleVisible" class="home-title">
+                    Architecture<br />
+                    Through Time
+                    <span class="home-title__ornament" aria-hidden="true"></span>
+                </h1>
+            </Transition>
             <div class="timeline-layer">
                 <Timeline :minYear="1100" @change="handleYearChange"/>
             </div>
@@ -81,7 +109,6 @@ watch(
             </div>
             <ThreeDEarthMap class="earth-layer" :buildings="archList" :startYear="startYear" :endYear="endYear"/>
         </div>
-
     </div>
 </template>
 
@@ -132,4 +159,65 @@ watch(
 }
 
 
+.home-title {
+  position: absolute;
+  z-index: 2001;
+  top: clamp(28px, 5vh, 70px);
+  left: clamp(190px, 17vw, 330px);
+  width: max-content;
+  margin: 0;
+
+  color: rgba(66, 48, 33, 0.7);
+  font-family: "Cormorant Garamond", "Inria Serif", Georgia, serif;
+  font-size: clamp(38px, 3.2vw, 56px);
+  font-weight: 400;
+  line-height: 1.1;
+  letter-spacing: -0.025em;
+
+  pointer-events: none;
+}
+
+.home-title__ornament {
+  position: relative;
+  display: block;
+  width: min(240px, 90%);
+  height: 12px;
+  margin-top: 8px;
+}
+
+.home-title__ornament::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(
+    to right,
+    rgba(90, 67, 45, 0.55),
+    rgba(90, 67, 45, 0.1)
+  );
+}
+
+.home-title__ornament::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 18px;
+  width: 6px;
+  height: 6px;
+  background: #80684A;
+  transform: translateY(-50%) rotate(45deg);
+}
+
+.intro-title-leave-active {
+  transition:
+    opacity 1200ms cubic-bezier(0.22, 0.61, 0.36, 1),
+    transform 1200ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+.intro-title-leave-to {
+  opacity: 0;
+  transform: translateY(-10px);
+}
 </style>

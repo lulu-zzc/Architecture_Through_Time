@@ -5,6 +5,8 @@ import SignUpAndLogInPageView from '@/views/signUpAndLogInPage/index.vue'
 import aboutPageView from '@/views/aboutPage/index.vue'
 import userPageView from '@/views/userPage/index.vue'
 
+import testView from '@/views/test.vue'
+
 
 const routes = []
 
@@ -15,7 +17,9 @@ const router = createRouter({
     {path:'/home', name:'home', component: HomePageView },
     {path:'/login', name:'login', component: SignUpAndLogInPageView },
     {path:'/webInfo',name:'webInfo', component:aboutPageView },
-    {path:'/userProfile',name:'userpage', component:userPageView }
+    {path:'/userProfile',name:'userpage', component:userPageView },
+    
+    {path:'/test',name:'testpage', component:testView},
   ]
 })
 

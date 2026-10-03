@@ -85,7 +85,7 @@ if(influenceList.length>=3){
     .influenceCard {
         margin-top: 12px;
         padding: 5px 12px 14px;
-        background-color: #F5F0E8;
+        background-color: #E9DDCA;
         border-radius: 10px;
     }
 

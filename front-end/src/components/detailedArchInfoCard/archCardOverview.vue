@@ -120,7 +120,7 @@ const props = defineProps({
 
     .overview .group1{
         margin-top: 15px;
-        background-color: #F5F0E8;
+        background-color: #E9DDCA;
         border-radius: 8px;
         padding: 3px 10px 10px 5px;
         width: fit-content;

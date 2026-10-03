@@ -1,5 +1,5 @@
 <script setup>
-import Logo from '@/components/logo/logo.vue';
+import Logo from '@/components/logo/logoWithName.vue';
 import SearchAndInfoButton from '@/components/topBarButtons/searchAndInfoButton.vue';
 import SearchForm from '@/components/forms/searchForm.vue';
 </script>

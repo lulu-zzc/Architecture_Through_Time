@@ -20,7 +20,7 @@ const preservationStatusList=[
     {"id":6, "status": "Destroyed"}
 ];
 
-const styleList=ref(null);
+const styleList=ref([]);
 
 /* 当前是否正在请求。*/
 const styleLoading = ref(false)
@@ -55,7 +55,11 @@ const searchAllStyle=async(force = false)=>{
 
 function getStyleById(styleId) {
     if (styleId==null) return null;
-    if(styleList.value[styleId-1].id==styleId) return styleList.value[styleId-1];
+    for (const style of styleList.value) {
+        if (style.id == styleId) {
+            return style;
+        }
+    }
     return null;  
 }
 

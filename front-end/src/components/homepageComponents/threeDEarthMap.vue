@@ -59,6 +59,49 @@
       touch-action: none;
     }
 
+    .ring-toggle {
+      position: absolute;
+      z-index: 4;
+      bottom: 16px;
+      right: 18px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 8px;
+      border: 1px solid rgb(112 92 69 / 20%);
+      border-radius: 999px;
+      background: rgb(244 236 226 / 62%);
+      color: rgb(75 64 52 / 72%);
+      font: 10px/1 Georgia, 'Times New Roman', serif;
+      cursor: default;
+      opacity: 0.72;
+      transition: opacity 160ms ease, background-color 160ms ease;
+      pointer-events: auto;
+    }
+
+    .ring-toggle:hover,
+    .ring-toggle:focus-visible {
+      opacity: 1;
+      background: rgb(244 236 226 / 88%);
+    }
+
+    .ring-toggle:focus-visible {
+      outline: 2px solid rgb(169 149 120 / 68%);
+      outline-offset: 2px;
+    }
+
+    .ring-toggle__indicator {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .ring-toggle[aria-pressed="false"] .ring-toggle__indicator {
+      background: transparent;
+      box-shadow: inset 0 0 0 1px currentColor;
+    }
+
     /* Wide, soft floor shadow beneath the globe. */
     .globe-stage::before {
       content: '';
@@ -97,15 +140,14 @@
 
     :deep(.marker-button) {
       position: absolute;
-      width: 28px;
-      height: 28px;
-      margin: -14px 0 0 -14px;
+      width: 38px;
+      height: 38px;
+      margin: -24px 0 0 -24px;
       padding: 0;
       border: 0;
       border-radius: 50%;
       outline: none;
       background: transparent;
-      cursor: pointer;
       pointer-events: auto;
     }
 
@@ -114,6 +156,46 @@
         0 0 0 1px rgb(255 250 243 / 96%),
         0 0 0 3px rgb(169 149 120 / 62%),
         0 0 14px rgb(188 149 96 / 28%);
+    }
+
+    :global(.archival-marker-tooltip) {
+      position: fixed;
+      z-index: 2990;
+      min-width: 60px;
+      max-width: min(160px, calc(100vw - 20px));
+      padding: 4px 4px;
+      border: 1px solid rgb(157 139 112 / 34%);
+      border-radius: 3px;
+      background: rgb(244 236 226 / 70%);
+      box-shadow: 0 5px 16px rgb(75 64 52 / 9%);
+      color: #4b4034;
+      font-family: "Inria Serif", serif;
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+
+    :global(.archival-marker-tooltip[hidden]) { display: none; }
+
+    :global(.archival-marker-tooltip strong),
+    :global(.archival-marker-tooltip span) {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    :global(.archival-marker-tooltip strong) {
+      max-width: 146px;
+      font-size: 10px;
+      font-weight: 500;
+    }
+
+    :global(.archival-marker-tooltip span) {
+      margin-top: 2px;
+      color: #806d59;
+      font-size: 8px;
+      letter-spacing: 0.03em;
     }
 
     .load-status {
@@ -140,6 +222,30 @@
       text-align: center;
     }
 
+    .small-arch-cards-layer {
+      position: fixed;
+      z-index: 3000;
+      inset: 0;
+
+      width: 100vw;
+      height: 100dvh;
+
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    .small-arch-card-item {
+      position: absolute;
+      top: 0;
+      left: 0;
+
+      width: 180px;
+      height: 90px;
+
+      pointer-events: auto;
+      will-change: transform;
+    }
+
     @media (max-width: 820px) {
       .globe-stage::before {
         left: 50%;
@@ -149,9 +255,14 @@
       }
 
       :deep(.marker-button) {
-        width: 24px;
-        height: 24px;
-        margin: -12px 0 0 -12px;
+        width: 34px;
+        height: 34px;
+        margin: -17px 0 0 -17px;
+      }
+
+      .ring-toggle {
+        bottom: 10px;
+        right: 10px;
       }
     }
 </style>
@@ -163,11 +274,46 @@
       <div ref="markerLayerRef" class="marker-layer" aria-label="Architecture location buttons"></div>
       <div ref="loadStatusRef" class="load-status" aria-live="polite">Loading geographic archive…</div>
     </div>
+    <button
+      class="ring-toggle"
+      type="button"
+      :aria-pressed="showRings"
+      :aria-label="showRings ? 'Hide orbit rings' : 'Show orbit rings'"
+      :title="showRings ? 'Hide orbit rings' : 'Show orbit rings'"
+      @click="toggleRings"
+    >
+      <span class="ring-toggle__indicator" aria-hidden="true"></span>
+      <span>Rings {{ showRings ? 'on' : 'off' }}</span>
+    </button>
+    <!-- Vue renders the existing card outside the clipped canvas container. -->
+    <Teleport to="body">
+      <div
+        v-if="selectedCardBuildings.length"
+        class="small-arch-cards-layer"
+        aria-label="Selected architecture cards"
+      >
+        <div
+          v-for="card in selectedCardBuildings"
+          :key="card.id"
+          class="small-arch-card-item"
+          :style="{
+            transform: `translate3d(${card.left}px, ${card.top}px, 0)`,
+            visibility: card.positioned ? 'visible' : 'hidden',
+          }"
+        >
+          <SmallArchCard
+            :idArch="Number(card.id)"
+            @close="handleSmallCardClose(card.id)"
+          />
+        </div>
+      </div>
+    </Teleport>
   </section>
 </template>
 
 <script setup>
     import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+    import SmallArchCard from '../basicArchCard/smallArchCard.vue'
     import * as THREE from 'three'
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
     import { Line2 } from 'three/addons/lines/Line2.js'
@@ -181,14 +327,31 @@
       minYear: { type: Number, default: 1100 },
       maxYear: { type: Number, default: () => new Date().getFullYear() },
       selectedStyleIds: { type: Array, default: () => [] },
+      selectedBuildingIds: { type: Array, default: () => [] },
       buildings: { type: Array, default: () => [] },
     })
 
-    const emit = defineEmits(['marker-select'])
+    const emit = defineEmits([
+      'marker-select',
+      'building-select',
+      'building-deselect',
+    ])
     const globeShellRef = ref(null)
     const canvasHostRef = ref(null)
     const markerLayerRef = ref(null)
     const loadStatusRef = ref(null)
+    const selectedCardBuildings = ref([])
+    const showRings = ref(true)
+    let applyRingVisibility = () => {}
+    function toggleRings() {
+      showRings.value = !showRings.value
+      applyRingVisibility()
+    }
+    // Bridge from the template to the scene state created inside onMounted.
+    let closeCardHandler = () => {}
+    function handleSmallCardClose(id) {
+      closeCardHandler(id)
+    }
     let disposeScene = () => {}
 
     onMounted(() => {
@@ -284,6 +447,7 @@
     let disposed = false
     let frameId = 0
     let autoRotateTimer = 0
+    let controlsInteracting = false
     let responsiveMarkerScale = 1
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
     let reducedMotion = motionPreference.matches
@@ -323,8 +487,8 @@
     controls.enableZoom = true
     controls.zoomSpeed = 0.30
     controls.rotateSpeed = 0.34
-    controls.minZoom = 0.78
-    controls.maxZoom = 1.32
+    controls.minZoom = 0.75
+    controls.maxZoom = 1.85
     controls.minPolarAngle = Math.PI * 0.18
     controls.maxPolarAngle = Math.PI * 0.82
     controls.autoRotate = !reducedMotion
@@ -339,6 +503,9 @@
     const markerSystem = new THREE.Group()
     globeSystem.add(oceanSystem, landSystem, routeSystem, markerSystem)
     scene.add(orbitSystem, globeSystem)
+    applyRingVisibility = () => {
+      orbitSystem.visible = globeSystem.visible && showRings.value
+    }
 
     /* High ambient fill keeps both hemispheres legible; soft side lights reveal relief. */
     const hemisphereLight = new THREE.HemisphereLight(0xfff8ee, 0xa89173, 0.95)
@@ -409,7 +576,7 @@
     loadingManager.onLoad = () => {
       if (disposed || textureLoadFailed) return
       globeSystem.visible = true
-      orbitSystem.visible = true
+      applyRingVisibility()
       loadStatus.textContent = 'Globe textures loaded'
     }
 
@@ -726,7 +893,8 @@
 
     const markerRecords = new Map()
     const markerHitTargets = []
-    let selectedMarkerId = null
+    const selectedMarkerIds = new Set()
+    let tooltipSerial = 0
     const shouldWarnAboutBuildings = import.meta.env?.DEV === true
 
     const markerSurfaceRadius = GLOBE_RADIUS
@@ -735,14 +903,15 @@
       + 0.030
 
     // Glow radii are relative to the current 3D core, not copied pixel sizes.
-    const pinRadius = GLOBE_RADIUS * 0.0102
+    const pinRadius = GLOBE_RADIUS * 0.0035 //0.0065 //0.0035
     const HALO_INNER_RADIUS_SCALE = 1.42
     const HALO_MIDDLE_RADIUS_SCALE = 2.55
     const HALO_OUTER_RADIUS_SCALE = 3.85
-    const stemLength = GLOBE_RADIUS * 0.012
+    const stemLength = GLOBE_RADIUS * 0.045
+    const HOVER_STEM_EXTENSION = GLOBE_RADIUS * 0.045
     // Extend only the lower end into the displaced terrain. Depth testing hides
     // the buried section, so the visible stem meets hills and plains cleanly.
-    const stemSurfaceInset = GLOBE_RADIUS * 0.025
+    const stemSurfaceInset = GLOBE_RADIUS * 0.045 
 
     const pinGeometry = new THREE.SphereGeometry(pinRadius, 18, 14)
     const stemGeometry = new THREE.CylinderGeometry(
@@ -969,7 +1138,8 @@
         const validId = (typeof id === 'number' && Number.isFinite(id))
           || (typeof id === 'string' && id.trim().length > 0)
         const rawLatitude = building?.latitude
-        const rawLongitude = building?.longitude
+        // The backend currently also returns the legacy `longtitude` spelling.
+        const rawLongitude = building?.longitude ?? building?.longtitude
         const validLatitudeType = typeof rawLatitude === 'number'
           || (typeof rawLatitude === 'string' && rawLatitude.trim().length > 0)
         const validLongitudeType = typeof rawLongitude === 'number'
@@ -1037,12 +1207,43 @@
       group.quaternion.setFromUnitVectors(markerForward, normal)
     }
 
+    function createMarkerTooltip(building) {
+      const tooltip = document.createElement('div')
+      const tooltipName = document.createElement('strong')
+      const tooltipYear = document.createElement('span')
+
+      tooltip.id = `architecture-marker-tooltip-${++tooltipSerial}`
+      tooltip.className = 'archival-marker-tooltip'
+      tooltip.setAttribute('role', 'tooltip')
+      tooltip.hidden = true
+      tooltip.append(tooltipName, tooltipYear)
+      document.body.appendChild(tooltip)
+
+      updateMarkerTooltip({ tooltipName, tooltipYear }, building)
+      return { tooltip, tooltipName, tooltipYear }
+    }
+
+    function updateMarkerTooltip(record, building) {
+      record.tooltipName.textContent = building.name
+      const hasYear = building.year !== null
+        && building.year !== undefined
+        && String(building.year).trim() !== ''
+      record.tooltipYear.textContent = hasYear ? String(building.year) : 'Year unavailable'
+    }
+
+    function setMarkerHoverState(record, source, active) {
+      record[source] = active
+      if (!active && !record.hovered && !record.focused) {
+        record.tooltip.hidden = true
+      }
+    }
+
     function createMarker(building) {
       const group = new THREE.Group()
       positionMarkerGroup(group, building)
       markerSystem.add(group)
 
-      const selected = building.id === selectedMarkerId
+      const selected = selectedMarkerIds.has(building.id)
       const visual = getMarkerVisual(building.style, selected)
       const pinOffset = stemLength + pinRadius * 0.72
       const halo = new THREE.Group()
@@ -1081,16 +1282,15 @@
       markerHitTargets.push(hit)
 
       const button = document.createElement('button')
+      const tooltipParts = createMarkerTooltip(building)
       button.className = 'marker-button'
       button.type = 'button'
       button.setAttribute('aria-label', `Select ${building.name}`)
-      button.setAttribute('aria-pressed', String(building.id === selectedMarkerId))
+      button.setAttribute('aria-describedby', tooltipParts.tooltip.id)
+      button.setAttribute('aria-pressed', String(selected))
       markerLayer.appendChild(button)
 
-      const handleClick = () => selectMarker(building.id)
-      button.addEventListener('click', handleClick)
-
-      markerRecords.set(building.id, {
+      const record = {
         building,
         group,
         halo,
@@ -1101,11 +1301,48 @@
         pin,
         hit,
         button,
-        handleClick,
+        ...tooltipParts,
         visual,
         phase: markerPhaseFromId(building.id),
         selected,
-      })
+        hovered: false,
+        focused: false,
+        hoverAmount: 0,
+        hoverLeaveTimer: 0,
+        pinOffset,
+        stemBasePosition: (stemLength - stemSurfaceInset) * 0.5,
+      }
+
+      record.handleClick = () => selectMarker(building.id)
+      record.handlePointerEnter = (event) => {
+        if (event.pointerType === 'touch') return
+
+        window.clearTimeout(record.hoverLeaveTimer)
+        setMarkerHoverState(record, 'hovered', true)
+
+        window.clearTimeout(autoRotateTimer)
+        controls.autoRotate = false
+      }
+      record.handlePointerLeave = () => {
+        window.clearTimeout(record.hoverLeaveTimer)
+
+        record.hoverLeaveTimer = window.setTimeout(() => {
+          setMarkerHoverState(record, 'hovered', false)
+
+          if (!reducedMotion && !controlsInteracting) {
+            resumeAutoRotationLater()
+          }
+        }, 100)
+      }
+      record.handleFocus = () => setMarkerHoverState(record, 'focused', true)
+      record.handleBlur = () => setMarkerHoverState(record, 'focused', false)
+
+      button.addEventListener('click', record.handleClick)
+      button.addEventListener('pointerenter', record.handlePointerEnter)
+      button.addEventListener('pointerleave', record.handlePointerLeave)
+      button.addEventListener('focus', record.handleFocus)
+      button.addEventListener('blur', record.handleBlur)
+      markerRecords.set(building.id, record)
     }
 
     function updateMarker(record, building) {
@@ -1119,7 +1356,8 @@
       record.building = building
       record.hit.userData.markerId = building.id
       record.button.setAttribute('aria-label', `Select ${building.name}`)
-      record.selected = building.id === selectedMarkerId
+      updateMarkerTooltip(record, building)
+      record.selected = selectedMarkerIds.has(building.id)
       record.button.setAttribute('aria-pressed', String(record.selected))
       applyMarkerVisual(record, building.style, record.selected)
     }
@@ -1129,7 +1367,12 @@
       if (!record) return
 
       record.button.removeEventListener('click', record.handleClick)
+      record.button.removeEventListener('pointerenter', record.handlePointerEnter)
+      record.button.removeEventListener('pointerleave', record.handlePointerLeave)
+      record.button.removeEventListener('focus', record.handleFocus)
+      record.button.removeEventListener('blur', record.handleBlur)
       record.button.remove()
+      record.tooltip.remove()
       markerSystem.remove(record.group)
 
       const hitIndex = markerHitTargets.indexOf(record.hit)
@@ -1142,9 +1385,13 @@
 
     function syncBuildingMarkers(buildings) {
       const nextBuildings = normalizeBuildings(buildings)
+      const removedSelectedBuildings = []
 
       for (const markerId of [...markerRecords.keys()]) {
-        if (!nextBuildings.has(markerId)) removeMarker(markerId)
+        if (nextBuildings.has(markerId)) continue
+        const record = markerRecords.get(markerId)
+        if (record?.selected) removedSelectedBuildings.push(record.building)
+        removeMarker(markerId)
       }
 
       nextBuildings.forEach((building, markerId) => {
@@ -1153,10 +1400,12 @@
         else createMarker(building)
       })
 
-      if (selectedMarkerId !== null && !nextBuildings.has(selectedMarkerId)) {
-        selectedMarkerId = null
+      for (const building of removedSelectedBuildings) {
+        selectedMarkerIds.delete(building.id)
+        emit('building-deselect', building)
         emit('marker-select', null)
       }
+      syncSelectedCards()
     }
 
     // This tracks only marker-relevant fields. It is not a deep watcher, and
@@ -1167,6 +1416,7 @@
           building?.id,
           building?.latitude,
           building?.longitude,
+          building?.longtitude,
           building?.name,
           building?.year,
           building?.style,
@@ -1176,19 +1426,87 @@
       { immediate: true },
     )
 
-    function selectMarker(markerId) {
-      if (!markerRecords.has(markerId)) return
-      selectedMarkerId = markerId
+    function syncAutoRotationWithCards() {
+      window.clearTimeout(autoRotateTimer)
 
-      markerRecords.forEach((record) => {
-        record.selected = record.building.id === markerId
+      if (selectedMarkerIds.size > 0) {
+        controls.autoRotate = false
+        return
+      }
+
+      if (!reducedMotion && !controlsInteracting) {
+        resumeAutoRotationLater()
+      }
+    }
+
+    function syncSelectedCards() {
+      // Keep each card's position while the selected marker list is synced.
+      const existingCards = new Map(
+        selectedCardBuildings.value.map((card) => [card.id, card]),
+      )
+
+      selectedCardBuildings.value = [...selectedMarkerIds]
+        .map((id) => {
+          const building = markerRecords.get(id)?.building
+          if (!building) return null
+
+          const card = existingCards.get(id) ?? {
+            id,
+            left: 0,
+            top: 0,
+            positioned: false,
+          }
+          card.building = building
+          return card
+        })
+        .filter(Boolean)
+
+      syncAutoRotationWithCards()
+    }
+
+    function selectMarker(markerId) {
+     const record = markerRecords.get(markerId)
+      if (!record) return
+
+      selectedMarkerIds.add(markerId)
+
+      record.selected = true
+      // A click opens the card; suppress the hover tooltip for this selection.
+      record.hovered = false
+      record.focused = false
+      record.tooltip.hidden = true
+      record.button.setAttribute('aria-pressed', 'true')
+      applyMarkerVisual(record, record.building.style, true)
+
+      window.clearTimeout(autoRotateTimer)
+      controls.autoRotate = false
+
+      syncSelectedCards()
+
+      emit('building-select', record.building)
+      emit('marker-select', markerId)
+    }
+
+    function syncSelectedBuildingIds(ids) {
+      const controlledIds = new Set(Array.isArray(ids) ? ids : [])
+      selectedMarkerIds.clear()
+      controlledIds.forEach((id) => selectedMarkerIds.add(id))
+
+      markerRecords.forEach((record, markerId) => {
+        record.selected = selectedMarkerIds.has(markerId)
         record.button.setAttribute('aria-pressed', String(record.selected))
         applyMarkerVisual(record, record.building.style, record.selected)
       })
-
-      emit('marker-select', markerId)
-      /* Information-card behaviour intentionally remains unimplemented. */
+      syncSelectedCards()
     }
+
+    const stopSelectedBuildingsWatch = watch(
+      () => JSON.stringify(Array.isArray(props.selectedBuildingIds)
+        ? props.selectedBuildingIds
+        : []),
+      () => syncSelectedBuildingIds(props.selectedBuildingIds),
+      { immediate: true },
+    )
 
     // The backend currently provides no building relationship data, so the
     // city-to-city route layer intentionally remains empty. Decorative orbit
@@ -1435,8 +1753,6 @@
     renderer.domElement.addEventListener('pointerdown', onPointerDown)
     renderer.domElement.addEventListener('pointerup', onPointerUp)
 
-    let controlsInteracting = false
-
     function pauseAutoRotation() {
       controlsInteracting = true
       window.clearTimeout(autoRotateTimer)
@@ -1446,10 +1762,15 @@
     function resumeAutoRotationLater() {
       controlsInteracting = false
       window.clearTimeout(autoRotateTimer)
-      if (reducedMotion) return
-
+      if (reducedMotion || selectedMarkerIds.size > 0) return
       autoRotateTimer = window.setTimeout(() => {
-        controls.autoRotate = true
+        if (
+          !reducedMotion &&
+          !controlsInteracting &&
+          selectedMarkerIds.size === 0
+        ) {
+          controls.autoRotate = true
+        }
       }, AUTO_ROTATE_RESUME_DELAY)
     }
 
@@ -1471,13 +1792,84 @@
     const normalWorld = new THREE.Vector3()
     const toCamera = new THREE.Vector3()
 
+    function positionMarkerTooltip(record, screenX, screenY) {
+      const visible = !record.selected
+        && (record.hovered || record.focused)
+        && !record.button.hidden
+      record.tooltip.hidden = !visible
+      if (!visible) return
+
+      const viewportPadding = 10
+      const markerGap = 14
+      const tooltipWidth = record.tooltip.offsetWidth
+      const tooltipHeight = record.tooltip.offsetHeight
+      let left = screenX + markerGap
+      let top = screenY - tooltipHeight - markerGap
+
+      if (left + tooltipWidth > window.innerWidth - viewportPadding) {
+        left = screenX - tooltipWidth - markerGap
+      }
+      if (top < viewportPadding) top = screenY + markerGap
+
+      record.tooltip.style.left = `${THREE.MathUtils.clamp(
+        left,
+        viewportPadding,
+        Math.max(viewportPadding, window.innerWidth - tooltipWidth - viewportPadding),
+      )}px`
+      record.tooltip.style.top = `${THREE.MathUtils.clamp(
+        top,
+        viewportPadding,
+        Math.max(viewportPadding, window.innerHeight - tooltipHeight - viewportPadding),
+      )}px`
+    }
+
+    function positionSelectedCard(record, screenX, screenY) {
+      const card = selectedCardBuildings.value.find(
+        (item) => item.id === record.building.id,
+      )
+
+      if (!card) return
+
+      const cardWidth = 180
+      const cardHeight = 90
+      const markerGap = 18
+      const viewportPadding = 10
+
+      let left = screenX + markerGap
+      let top = screenY - cardHeight / 2
+
+      if (left + cardWidth > window.innerWidth - viewportPadding) {
+        left = screenX - cardWidth - markerGap
+      }
+
+      left = THREE.MathUtils.clamp(
+        left,
+        viewportPadding,
+        window.innerWidth - cardWidth - viewportPadding,
+      )
+
+      top = THREE.MathUtils.clamp(
+        top,
+        viewportPadding,
+        window.innerHeight - cardHeight - viewportPadding,
+      )
+
+      const nextLeft = Math.round(left)
+      const nextTop = Math.round(top)
+      if (card.left !== nextLeft) card.left = nextLeft
+      if (card.top !== nextTop) card.top = nextTop
+      if (!card.positioned) card.positioned = true
+    }
+
     function updateMarkerButtons() {
       const width = globeShell.clientWidth
       const height = globeShell.clientHeight
+      const shellRect = globeShell.getBoundingClientRect()
       camera.getWorldPosition(cameraWorld)
 
       markerRecords.forEach((record) => {
-        record.pin.getWorldPosition(projected)
+        projected.set(0, 0, record.pinOffset)
+        record.group.localToWorld(projected)
         record.group.getWorldPosition(markerWorld)
 
         normalWorld.copy(markerWorld).normalize()
@@ -1492,9 +1884,23 @@
         record.button.hidden = !(facesCamera && onScreen)
         record.button.disabled = record.button.hidden
 
-        if (!record.button.hidden) {
-          record.button.style.left = `${(projected.x * 0.5 + 0.5) * width}px`
-          record.button.style.top = `${(-projected.y * 0.5 + 0.5) * height}px`
+        if (record.button.hidden) {
+          record.hovered = false
+          record.tooltip.hidden = true
+          return
+        }
+
+        const localX = (projected.x * 0.5 + 0.5) * width
+        const localY = (-projected.y * 0.5 + 0.5) * height
+        record.button.style.left = `${localX}px`
+        record.button.style.top = `${localY}px`
+        positionMarkerTooltip(record, shellRect.left + localX, shellRect.top + localY)
+        if (record.selected) {
+          positionSelectedCard(
+            record,
+            shellRect.left + localX,
+            shellRect.top + localY,
+          )
         }
       })
     }
@@ -1502,25 +1908,60 @@
     function updateMarkers(elapsed) {
       markerRecords.forEach((record) => {
         record.group.scale.setScalar(responsiveMarkerScale)
+        const hoverTarget = record.hovered || record.focused ? 1 : 0
+        record.hoverAmount = reducedMotion
+          ? hoverTarget
+          : THREE.MathUtils.lerp(record.hoverAmount, hoverTarget, 0.16)
 
-        if (!record.selected) {
-          record.halo.scale.setScalar(1)
-          record.pin.scale.setScalar(1)
-          return
-        }
+        const extension = HOVER_STEM_EXTENSION * record.hoverAmount
+        record.stem.scale.y = 1 + extension / (stemLength + stemSurfaceInset)
+        record.stem.position.z = record.stemBasePosition + extension * 0.5
+        record.pin.position.z = record.pinOffset + extension
+        record.halo.position.z = record.pinOffset + extension
+        record.hit.position.z = record.pinOffset + extension
+        record.hit.scale.setScalar(1 + record.hoverAmount * 0.18)
 
-        if (reducedMotion) {
-          record.halo.scale.setScalar(1.07)
-          record.pin.scale.setScalar(1)
-          return
+        let selectedHaloScale = record.selected ? 1.07 : 1
+        let selectedPinScale = 1
+        if (record.selected && !reducedMotion) {
+          selectedHaloScale += Math.sin(
+            elapsed * 0.9 + record.phase * Math.PI * 2,
+          ) * 0.015
+          selectedPinScale += Math.sin(elapsed * 1.9) * 0.026
         }
 
         record.halo.scale.setScalar(
-          1.07 + Math.sin(elapsed * 0.9 + record.phase * Math.PI * 2) * 0.015,
+          selectedHaloScale * (1 + record.hoverAmount * 0.18),
         )
-        record.pin.scale.setScalar(1 + Math.sin(elapsed * 1.9) * 0.026)
+        record.pin.scale.setScalar(
+          selectedPinScale * (1 + record.hoverAmount * 0.34),
+        )
       })
     }
+    function closeMarkerCard(markerId) {
+      const record = markerRecords.get(markerId)
+      if (!record) return
+
+      const wasSelected = selectedMarkerIds.delete(markerId)
+      if (!wasSelected) return
+
+      record.selected = false
+      record.button.setAttribute('aria-pressed', 'false')
+      applyMarkerVisual(record, record.building.style, false)
+
+      syncSelectedCards()
+
+      emit('building-deselect', record.building)
+
+      const remainingIds = [...selectedMarkerIds]
+      emit(
+        'marker-select',
+        remainingIds.length
+          ? remainingIds[remainingIds.length - 1]
+          : null,
+      )
+    }
+    closeCardHandler = closeMarkerCard
 
     function updateOrbits(delta) {
       const motionDelta = reducedMotion ? 0 : delta * ORBIT_VISUALS.animationMultiplier
@@ -1630,6 +2071,7 @@
       window.clearTimeout(autoRotateTimer)
       stopOrbitStateWatch()
       stopBuildingsWatch()
+      stopSelectedBuildingsWatch()
       motionPreference.removeEventListener('change', onMotionPreferenceChange)
 
       // Three.js checks callbacks against undefined when pending images finish.
@@ -1650,8 +2092,16 @@
 
       markerRecords.forEach((record) => {
         record.button.removeEventListener('click', record.handleClick)
+        record.button.removeEventListener('pointerenter', record.handlePointerEnter)
+        record.button.removeEventListener('pointerleave', record.handlePointerLeave)
+        record.button.removeEventListener('focus', record.handleFocus)
+        record.button.removeEventListener('blur', record.handleBlur)
+        record.tooltip.remove()
       })
       markerLayer.replaceChildren()
+
+      closeCardHandler = () => {}
+      applyRingVisibility = () => {}
 
       const disposedTextures = new Set()
       const disposedMaterials = new Set()

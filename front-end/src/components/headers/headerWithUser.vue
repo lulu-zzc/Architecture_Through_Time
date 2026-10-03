@@ -1,5 +1,5 @@
 <script setup>
-import Logo from '@/components/logo/logo.vue';
+import Logo from '@/components/logo/logoWithName.vue';
 import SignInAndLogInButton from '@/components/topBarButtons/signInAndLogInButton.vue';
 import SearchAndInfoButton from '@/components/topBarButtons/searchAndInfoButton.vue';
 
