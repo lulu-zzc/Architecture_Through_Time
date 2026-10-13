@@ -20,4 +20,5 @@ public class User {
     private String bio;
     private Integer country;
     private String city;
+    private LocalDateTime emailVerifiedTime;
 }

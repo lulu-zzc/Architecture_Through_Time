@@ -11,7 +11,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 
 public class JwtUtils {
-    private static final String SECRET_KEY="luluGoesToAntarcticaChaseHerWhales1DreamsComeTrue1WeGOTTHEAURA314159265358797323846";
+    private static final String SECRET_KEY="......";
     private static final SecretKey KEY =
             Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8));
     private static final long EXPIRATION_TIME=12*60*60*1000;  //12h
@@ -30,6 +30,25 @@ public class JwtUtils {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    public static Integer getUserId(String token) throws Exception {
+        if (token == null || token.isBlank()) {
+            throw new IllegalArgumentException("Missing token");
+        }
+
+        Claims claims = parseJwt(token);
+        Object rawId = claims.get("id");
+
+        if (!(rawId instanceof Number)) {
+            throw new IllegalArgumentException("Invalid user ID in token");
+        }
+
+        long id = ((Number) rawId).longValue();
+        if (id <= 0) {
+            throw new IllegalArgumentException("Invalid user ID in token");
+        }
+        return (int) id;
     }
 
 }

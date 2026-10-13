@@ -1,10 +1,9 @@
 package archmap.com.architecturemap.mapper;
 
 import archmap.com.architecturemap.pojo.User;
-import org.apache.ibatis.annotations.Delete;
-import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Select;
-import org.apache.ibatis.annotations.Update;
+import org.apache.ibatis.annotations.*;
+
+import java.time.LocalDateTime;
 
 @Mapper
 public interface UserMapper {
@@ -19,24 +18,36 @@ public interface UserMapper {
     @Update("update user set avatar=#{avatar}, update_time=#{updateTime} where id=#{id}")
     void updateAvatar(User user);
 
+    @Select("select password from user where id = #{id}")
+    String selectPasswordById(Integer id);
+
     @Update("update user set password=#{password}, update_time=#{updateTime} where id=#{id}")
-    void updatePassword(User user);
+    void updatePassword(@Param("id") Integer id, @Param("password") String password, @Param("updateTime") LocalDateTime updateTime);
 
-    @Update("update user set email=#{email}, update_time=#{updateTime} where id=#{id}")
-    void updateEmail(User user);
+    @Update("update user set email = #{newEmail}, email_verified_time = NOW(6), update_time = #{updateTime} where id = #{id} and email = #{oldEmail}")
+    int updateEmail(@Param("id") Integer id, @Param("oldEmail") String oldEmail, @Param("newEmail") String newEmail, @Param("updateTime") LocalDateTime updateTime);
 
-    @Select("select id, username, email, create_time, update_time, avatar, bio, country, city from user where id=#{id}")
+    @Select("select id, username, avatar, bio, country, city from user where id=#{id}")
     User searchById(Integer id);
 
     @Select("select username from user where id=#{id}")
     String haveUser(Integer id);
 
-    @Select("select id, username, avatar from user where email=#{email} and password=#{password}")
-    User selectByEmailAndPassword(User user);
+    @Select("select id, username, avatar, password from user where email=#{email}")
+    User selectByEmail(User user);
 
     @Select("select id from user where email=#{email}")
     Integer haveUserByEmail(String email);
 
     @Select("select id from user where username=#{username}")
     Integer haveUserByUsername(String username);
+
+    @Select("select id, username, email, create_time, update_time, avatar, bio, country, city from user where id=#{id}")
+    User selectSelfById(Integer id);
+
+    @Select("select id, email from user where email = #{email}")
+    User selectVerifiedByEmail(String email);
+
+    @Select("select id, email, username, avatar from user where id = #{id}")
+    User selectVerifiedForCodeLoginById(Integer id);
 }

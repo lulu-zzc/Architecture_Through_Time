@@ -12,4 +12,6 @@ public class LoginInfoVO {
     private String username;
     private String avatar;
     private String token;
+
+    private Boolean valid;
 }
