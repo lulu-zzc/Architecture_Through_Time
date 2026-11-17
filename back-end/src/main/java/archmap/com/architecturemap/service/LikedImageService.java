@@ -8,4 +8,6 @@ public interface LikedImageService {
     void dislikeImage(Integer idGallery, Integer idUser);
 
     GallerySearchByUserVO searchByUser(Integer idUser, Integer page);
+
+    void deleteAll(Integer idUser);
 }

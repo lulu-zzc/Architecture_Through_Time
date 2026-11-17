@@ -9,6 +9,8 @@ const props = defineProps({
     }
 });
 
+const emit = defineEmits(['open-related'])
+
 const activeSection = ref('Style');
 const sections = [
     'Style',
@@ -47,16 +49,15 @@ function changeSection(section) {
             name="section-switch"
             mode="out-in"
         >
-            <div class="archCardArea" :key="activeSection">
-                
-                <BigArchCard 
-                    :idArch="arch.id"
-                    v-for="(arch) in sectionDataList[activeSection]"
-                    :key="arch.id"
+            <div class="archCardArea" :key="activeSection">   
+                <BigArchCard
+                    v-for="(relatedArch, index) in (sectionDataList[activeSection] ?? [])"
+                    :key="relatedArch.id"
+                    :idArch="Number(relatedArch.id)"
+                    :openInParent="true"
                     class="archCardItem"
-                    :style="{
-                        '--card-index': index
-                    }"
+                    :style="{ '--card-index': index }"
+                    @open-detail="emit('open-related', $event)"
                 />
             </div>
         </Transition>

@@ -22,10 +22,8 @@ const preservationStatusList=[
 
 const styleList=ref([]);
 
-/* 当前是否正在请求。*/
 const styleLoading = ref(false)
 
-/* 是否已经成功加载过。*/
 const styleLoaded = ref(false)
 
 const searchAllStyle=async(force = false)=>{
@@ -47,7 +45,6 @@ const searchAllStyle=async(force = false)=>{
         console.error('searching failed:', error);
         styleList.value = null;
         styleLoaded.value = false;
-        styleError.value = error;
     }finally {
         styleLoading.value = false;
     }

@@ -9,4 +9,6 @@ public interface GalleryService {
     GallerySearchByUserVO searchByUser(Integer idUser, Integer page);
 
     void updateAllMainImages();
+
+    boolean delete(Integer idGallery, Integer idUser);
 }

@@ -26,5 +26,7 @@ public interface LikedImageMapper {
     @Delete("delete from likedImage where id_user=#{idUser}")
     void deleteWhenDeletingUser(Integer idUser);
 
+    @Delete("delete from likedImage where id_gallery = #{idGallery}")
+    int deleteByGalleryId(Integer idGallery);
 
 }

@@ -133,6 +133,15 @@ public class MailerServiceImpl implements MailerService {
                 "If you did not request this code, you can ignore this email.");
     }
 
+    @Override
+    public void sendPasswordChangeCode(String toEmail, String code) {
+        sendCode(toEmail, code,
+                "Confirm your Architecture Through Time password change",
+                "Change your password",
+                "Enter this code to set a new password for your account.",
+                "If you did not request this, secure your account and email.");
+    }
+
 
 
 }

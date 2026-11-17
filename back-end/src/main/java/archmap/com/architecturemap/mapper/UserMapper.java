@@ -4,6 +4,7 @@ import archmap.com.architecturemap.pojo.User;
 import org.apache.ibatis.annotations.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Mapper
 public interface UserMapper {
@@ -45,9 +46,17 @@ public interface UserMapper {
     @Select("select id, username, email, create_time, update_time, avatar, bio, country, city from user where id=#{id}")
     User selectSelfById(Integer id);
 
-    @Select("select id, email from user where email = #{email}")
+    @Select("select id, email from user where email = #{email} and email_verified_time is not null")
     User selectVerifiedByEmail(String email);
 
-    @Select("select id, email, username, avatar from user where id = #{id}")
+    @Select("select id, email, username, avatar from user where id = #{id} and email_verified_time is not null ")
     User selectVerifiedForCodeLoginById(Integer id);
+
+    @Select("select id, email from user where id = #{id} and email_verified_time is not null")
+    User selectVerifiedPasswordEmailById(Integer userId);
+
+    @Select("select id, email from user where id = #{id} and email_verified_time is not null for update")
+    User selectVerifiedPasswordEmailForUpdate(Integer userId);
+
+    List<User> searchByIds(List<Integer> ids);
 }

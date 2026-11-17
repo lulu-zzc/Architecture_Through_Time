@@ -1,9 +1,12 @@
 <script setup>
-import smallArchCard from '@/components/basicArchCard/smallArchCard.vue';
+import detailedArchInfoCard from '@/components/detailedArchInfoCard/detailedArchInfoCard.vue';
+import addPhotoCard from '@/components/detailedArchInfoCard/addPhotoCard.vue';
 </script>
 
 <template>
-    <smallArchCard :idArch="1"/>
+    <div class="testPage">
+      <detailedArchInfoCard id-arch="3"/>
+    </div>
 </template>
 
 <style scoped>

@@ -11,7 +11,7 @@ import javax.crypto.SecretKey;
 import java.nio.charset.StandardCharsets;
 
 public class JwtUtils {
-    private static final String SECRET_KEY="......";
+    private static final String SECRET_KEY="luluWantsToGoToAntarcticaChasingWhales09172010WillaWantsToGoParachuting11202009WEGOTAURA!!!";
     private static final SecretKey KEY =
             Keys.hmacShaKeyFor(SECRET_KEY.getBytes(StandardCharsets.UTF_8));
     private static final long EXPIRATION_TIME=12*60*60*1000;  //12h

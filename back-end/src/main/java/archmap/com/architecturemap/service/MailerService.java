@@ -8,4 +8,6 @@ public interface MailerService {
     void sendEmailChangedNotice(String oldEmail);
 
     void sendEmailLoginCode(String toEmail, String code);
+
+    void sendPasswordChangeCode(String toEmail, String code);
 }

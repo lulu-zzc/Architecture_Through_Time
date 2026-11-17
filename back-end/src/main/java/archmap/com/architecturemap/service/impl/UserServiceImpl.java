@@ -18,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -93,6 +94,11 @@ public class UserServiceImpl implements UserService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Current password is incorrect");
 
         userMapper.updatePassword(userId, PasswordUtils.hash(newPassword), LocalDateTime.now());
+    }
+
+    @Override
+    public List<User> searchByIds(List<Integer> ids) {
+        return userMapper.searchByIds(ids);
     }
 
     @Override

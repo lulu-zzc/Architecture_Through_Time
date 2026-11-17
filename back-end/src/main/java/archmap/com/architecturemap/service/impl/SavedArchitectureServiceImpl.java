@@ -17,7 +17,7 @@ import java.util.List;
 public class SavedArchitectureServiceImpl implements SavedArchitectureService {
     @Autowired
     private SavedArchitectureMapper savedArchitectureMapper;
-    private Integer pageSize=15; //15
+    private Integer pageSize=6; //6
 
     @Override
     public void insert(SavedArchitecture savedArchitecture) {
@@ -36,5 +36,15 @@ public class SavedArchitectureServiceImpl implements SavedArchitectureService {
         List<SavedArchitecture> list=savedArchitectureMapper.searchByUser(idUser);
         Page<SavedArchitecture> p=(Page<SavedArchitecture>) list;
         return new SavedArchitectureSearchByUserVO(p.getPages(),p.getTotal(),p.getResult());
+    }
+
+    @Override
+    public Integer haveSavedArch(Integer idArch, Integer idUser) {
+        return savedArchitectureMapper.haveSavedArch(idArch, idUser);
+    }
+
+    @Override
+    public void deleteAll(Integer idUser) {
+        savedArchitectureMapper.deleteWhenDeletingUser(idUser);
     }
 }

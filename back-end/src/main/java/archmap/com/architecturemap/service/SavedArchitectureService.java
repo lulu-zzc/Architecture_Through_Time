@@ -9,4 +9,8 @@ public interface SavedArchitectureService {
     void delete(Integer id, Integer idUser);
 
     SavedArchitectureSearchByUserVO searchByUser(Integer page, Integer idUser);
+
+    Integer haveSavedArch(Integer idArch, Integer idUser);
+
+    void deleteAll(Integer idUser);
 }

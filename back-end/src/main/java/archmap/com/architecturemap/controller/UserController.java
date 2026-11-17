@@ -1,10 +1,12 @@
 package archmap.com.architecturemap.controller;
 
+import archmap.com.architecturemap.dto.ConfirmPasswordCodeRequestDTO;
 import archmap.com.architecturemap.dto.SignupRequestDTO;
 import archmap.com.architecturemap.dto.VerifyVerificationCodeRequestDTO;
 import archmap.com.architecturemap.pojo.Result;
 import archmap.com.architecturemap.pojo.User;
 import archmap.com.architecturemap.service.PendingEmailChangeService;
+import archmap.com.architecturemap.service.PendingPasswordChangeService;
 import archmap.com.architecturemap.service.PendingSignupService;
 import archmap.com.architecturemap.service.UserService;
 import archmap.com.architecturemap.utils.JwtUtils;
@@ -16,6 +18,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @Slf4j
 @RestController
 @RequestMapping("/user")
@@ -26,6 +30,8 @@ public class UserController {
     private PendingSignupService pendingSignupService;
     @Autowired
     private PendingEmailChangeService emailChangeService;
+    @Autowired
+    private PendingPasswordChangeService passwordChangeService;
 
     private Integer currentUserId(String token) {
         try {
@@ -105,5 +111,27 @@ public class UserController {
     public Result searchSelf(@RequestHeader(value = "token", required = false) String token) {
         Integer userId = currentUserId(token);
         return Result.success(userService.searchSelf(userId));
+    }
+
+    @PostMapping("/password/code/request")
+    public Result requestPasswordChangeCode(@RequestHeader(value = "token", required = false) String token) {
+        Integer userId = currentUserId(token);
+        return Result.success(passwordChangeService.requestCode(userId));
+    }
+
+    @PutMapping("/password/code")
+    public Result confirmPasswordChange(@RequestHeader(value = "token", required = false) String token, @RequestBody ConfirmPasswordCodeRequestDTO request) {
+        Integer userId = currentUserId(token);
+        if (!passwordChangeService.confirm(userId, request))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or expired verification code");
+        return Result.success();
+    }
+
+    @GetMapping("/search/batch")
+    public Result searchByIds(@RequestParam List<Integer> ids) {
+        log.info("search user by ids:{}", ids);
+        if (ids.isEmpty() || ids.size() > 100 || ids.stream().anyMatch(id -> id == null || id <= 0))
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Provide 1 to 100 valid user IDs");
+        return Result.success(userService.searchByIds(ids));
     }
 }

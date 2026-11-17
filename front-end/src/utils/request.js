@@ -9,16 +9,28 @@ const request=axios.create({
 })
 
 request.interceptors.request.use(
-    // (config)=>{
-    //     const loginUser=JSON.parse(localStorage.getItem('loginUser'));
-    //     if(loginUser&&loginUser.token){
-    //         config.headers.token=loginUser.token;
-    //     }
-    //     return config
-    // }, 
-    // (error)=>{
-    //     return Promise.reject(error)
-    // }
+    (config)=>{
+        const loginUserText = localStorage.getItem('loginUser');
+        let loginUser = null;
+        if (loginUserText && loginUserText !== 'undefined' && loginUserText !== 'null') {
+            try {
+                loginUser = JSON.parse(loginUserText);
+            } catch (error) {
+                console.error( 'loginUser JSON parse failed:',error);
+                localStorage.removeItem('loginUser');
+                localStorage.removeItem('token');
+            }
+        }
+
+        if (loginUser?.token) {
+            config.headers = config.headers || {};
+            config.headers.token = loginUser.token;
+        }
+        return config;
+    }, 
+     (error)=>{
+        return Promise.reject(error);
+    }
 )
 
 request.interceptors.response.use(
@@ -26,11 +38,36 @@ request.interceptors.response.use(
         return response.data
     },
     (error)=>{
-        // if(error.response.status===401) {
-        //     ElMessage.error('登录超时，请重新登录');
-        //     router.push('/login');
-        // }
-        // else ElMessage.error('接口访问异常');
+        const status = error.response?.status;
+        const url = error.config?.url || '';
+
+        const publicPaths = [
+            '/login',
+            '/login',
+            '/architecture',
+            '/style',
+            '/user/signup',
+            '/user/signup/*',
+            '/user/search',
+            '/report',
+            '/country',
+            '/upload'
+        ];
+        const isPublicRequest = publicPaths.some((path) => url.startsWith(path));
+
+        if (status === 401 && !isPublicRequest) {
+            ElMessage.error('Please log in first');
+            localStorage.removeItem('loginUser');
+            localStorage.removeItem('token');
+            router.push('/login');
+        } else if (status === 401) {
+            ElMessage.error(error.response?.data?.msg ||'This request could not be completed');
+        } else if (status) {
+            ElMessage.error( error.response?.data?.msg || 'API access error')
+        } else {
+            ElMessage.error('Failed to connect to the server. Please dont be mad~')
+        }
+
         return Promise.reject(error)
     }
 )

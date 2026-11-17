@@ -86,6 +86,7 @@ public class PendingEmailLoginServiceImpl implements PendingEmailLoginService {
         return new VerificationCodeChallengeVO(challengeId, 600, 60);
     }
 
+    @Transactional
     @Override
     public LoginInfoVO verifyCode(VerifyVerificationCodeRequestDTO request) {
         if (request == null || request.getChallengeId() == null) return null;

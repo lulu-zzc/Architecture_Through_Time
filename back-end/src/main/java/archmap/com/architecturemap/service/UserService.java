@@ -4,6 +4,8 @@ import archmap.com.architecturemap.pojo.User;
 import archmap.com.architecturemap.vo.LoginInfoVO;
 import archmap.com.architecturemap.vo.PublicUserVO;
 
+import java.util.List;
+
 public interface UserService {
     Integer insert(User user);
 
@@ -15,7 +17,7 @@ public interface UserService {
 
     void updatePassword(Integer userId, String currentPassword, String newPassword);
 
-    //void updateEmail(Integer userId, String currentPassword, String requestedEmail);
+    List<User> searchByIds(List<Integer> ids);
 
     PublicUserVO searchById(Integer id);
 

@@ -1,11 +1,9 @@
 <script setup>
 import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore';
-import { useUserCardStore } from '@/stores/userCardStore';
 import { useRouter } from 'vue-router';
 
 const router = useRouter();
 const logInAndSignUpStore=useLogInAndSignUpStore();
-const userCardStore=useUserCardStore();
 
 function signUp(){
     logInAndSignUpStore.signUp();
@@ -17,6 +15,10 @@ function logIn(){
     router.push('/login');
 }
 
+function openUserPage() {
+  router.push('/userProfile')
+}
+
 </script>
 
 <template>
@@ -25,9 +27,9 @@ function logIn(){
         <el-button @click="logIn">Log in</el-button>
     </div>
 
-    <div class="userButtons" @click="userCardStore.showUserCard()" v-if="logInAndSignUpStore.accountState==logInAndSignUpStore.ACCOUNT_STATE.HAVE_ACCOUNT">
-        <img src="https://pic9.iqiyipic.com/image/20260306/1d/6d/p_9000000001014605_m_601_m4.jpg" alt="user avatar">
-        <div class="username">Zhang Linghe</div>
+    <div class="userButtons haveUser" @click="openUserPage" v-if="logInAndSignUpStore.accountState==logInAndSignUpStore.ACCOUNT_STATE.HAVE_ACCOUNT">
+        <img :src="logInAndSignUpStore.userMe.avatar" alt="user avatar">
+        <div class="username">{{logInAndSignUpStore.userMe.username}}</div>
     </div>
 </template>
 
@@ -60,11 +62,15 @@ function logIn(){
         border-radius:8px;
     }
 
+    .haveUser{
+        transform: translateY(-2.5px);
+    }
+
     .userButtons img{
         height: 35px;
         width: 35px;
         border-radius: 17.5px;
-        border:2px solid #E0D5C3;
+        border:1.5px solid #E0D5C3;
         object-fit: cover;
     }
 

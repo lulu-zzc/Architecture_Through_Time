@@ -29,7 +29,11 @@ public class VerificationCode {
     }
 
     public String mac(String purpose, String challengeId, String code) {
-        if (!"signup".equals(purpose) && !"email-change".equals(purpose)&& !"email-login".equals(purpose))
+        if (!"signup".equals(purpose)
+                && !"email-change".equals(purpose)
+                && !"email-login".equals(purpose)
+                && !"password-change".equals(purpose)
+        )
             throw new IllegalArgumentException("Unsupported code purpose");
         try {
             Mac hmac = Mac.getInstance("HmacSHA256");

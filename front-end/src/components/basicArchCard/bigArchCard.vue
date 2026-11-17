@@ -9,8 +9,14 @@ const props = defineProps({
     idArch: {
         type: Number,
         required: true
+    },
+    openInParent: {
+        type: Boolean,
+        default: false
     }
 });
+
+const emit = defineEmits(['open-detail'])
 
 const isVisibleDetailedArchCard= ref(false);
 
@@ -18,8 +24,12 @@ function handleCloseDetailedArchCard(){
     isVisibleDetailedArchCard.value=false;
 }
 
-function showDetailedArchCard(){
-    isVisibleDetailedArchCard.value=true;
+function showDetailedArchCard() {
+    if (props.openInParent) {
+        emit('open-detail', props.idArch)
+        return
+    }
+    isVisibleDetailedArchCard.value = true
 }
 
 const detailedArchInfoListStore=usedetailedArchInfoListStore();
@@ -99,9 +109,9 @@ searchById();
         </div>
     </div>
 
-    <DetailedArchInfoCard 
+    <DetailedArchInfoCard
+        v-if="isVisibleDetailedArchCard && !openInParent"
         :idArch="props.idArch"
-        v-if="isVisibleDetailedArchCard" 
         @close="handleCloseDetailedArchCard"
     />
 </template>

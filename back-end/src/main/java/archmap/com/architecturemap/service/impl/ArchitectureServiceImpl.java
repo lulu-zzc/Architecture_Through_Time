@@ -49,6 +49,7 @@ public class ArchitectureServiceImpl implements ArchitectureService {
 
     @Override
     public List<Architecture> searchByIds(List<Integer> ids) {
+        if (ids == null || ids.isEmpty()) return List.of();
         return architectureMapper.searchByIds(ids);
     }
 

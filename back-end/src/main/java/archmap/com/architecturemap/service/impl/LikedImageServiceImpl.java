@@ -20,7 +20,7 @@ public class LikedImageServiceImpl implements LikedImageService {
     private LikedImageMapper likedImageMapper;
     @Autowired
     private GalleryMapper galleryMapper;
-    private Integer pageSize=15; //15
+    private Integer pageSize=6; //6
 
     @Transactional(rollbackFor = {Exception.class})
     @Override
@@ -43,5 +43,12 @@ public class LikedImageServiceImpl implements LikedImageService {
         List<Gallery> list=likedImageMapper.searchByUser(idUser);
         Page<Gallery> p=(Page<Gallery>) list;
         return new GallerySearchByUserVO(p.getPages(),p.getTotal(),p.getResult());
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    @Override
+    public void deleteAll(Integer idUser) {
+        galleryMapper.updateWhenDeletingUser(idUser);
+        likedImageMapper.deleteWhenDeletingUser(idUser);
     }
 }

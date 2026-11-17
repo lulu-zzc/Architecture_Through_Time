@@ -5,6 +5,7 @@ import archmap.com.architecturemap.pojo.SavedArchitecture;
 import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
 
 import java.util.List;
 
@@ -20,4 +21,7 @@ public interface SavedArchitectureMapper {
     void deleteWhenDeletingUser(Integer idUser);
 
     List<SavedArchitecture> searchByUser(Integer idUser);
+
+    @Select("select id from savedArchitecture where id_arch = #{idArch} and id_user = #{idUser} limit 1")
+    Integer haveSavedArch(Integer idArch, Integer idUser);
 }

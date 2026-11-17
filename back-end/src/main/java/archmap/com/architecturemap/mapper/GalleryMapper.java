@@ -1,6 +1,7 @@
 package archmap.com.architecturemap.mapper;
 
 import archmap.com.architecturemap.pojo.Gallery;
+import org.apache.ibatis.annotations.Delete;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
@@ -25,9 +26,22 @@ public interface GalleryMapper {
     @Select("select image from gallery where id_arch=#{idArch} order by likes desc limit 1")
     String getImageOfMostLikes(Integer idArch);
 
-    @Update("update gallery set likes=likes-1 where id in(select id_gallery from likedImage where id_user=#{idUser}) and likes>0")
+    @Update("""
+    UPDATE gallery g
+    JOIN (SELECT id_gallery, COUNT(*) AS likes_to_remove FROM likedImage WHERE id_user = #{idUser} GROUP BY id_gallery) user_likes ON user_likes.id_gallery = g.id
+    SET g.likes = GREATEST(COALESCE(g.likes, 0) - user_likes.likes_to_remove,0)
+    """)
     void updateWhenDeletingUser(Integer idUser);
 
     @Update("update gallery set image='https://icons.veryicon.com/png/o/miscellaneous/regular-icon/ban-13.png', likes=0 where state=0")
     void changeBannedImage(String url);
+
+    @Select("select id, id_arch, image, uploader_id from gallery where id = #{idGallery} for update")
+    Gallery lockForDelete(Integer idGallery);
+
+    @Delete("delete from gallery where id = #{idGallery} and uploader_id = #{idUser}")
+    int deleteOwned(Integer idGallery, Integer idUser);
+
+    @Select("select image from gallery where id_arch = #{idArch} and state = 1 order by likes desc, id limit 1")
+    String findNextMainImage(Integer idArch);
 }

@@ -3,9 +3,12 @@ package archmap.com.architecturemap.controller;
 import archmap.com.architecturemap.pojo.Comment;
 import archmap.com.architecturemap.pojo.Result;
 import archmap.com.architecturemap.service.CommentService;
+import archmap.com.architecturemap.utils.JwtUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @Slf4j
 @RestController
@@ -14,15 +17,25 @@ public class CommentController {
     @Autowired
     private CommentService commentService;
 
+    private Integer currentUserId(String token) {
+        try {
+            return JwtUtils.getUserId(token);
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
+        }
+    }
+
     @PostMapping
-    public Result insert(@RequestBody Comment comment){
+    public Result insert(@RequestHeader(value = "token", required = false) String token, @RequestBody Comment comment){
         log.info("insert comment: {}",comment);
+        comment.setIdUser(currentUserId(token));
         commentService.insert(comment);
         return Result.success();
     }
 
     @DeleteMapping
-    public Result delete(Integer idUser, Integer id){
+    public Result delete(@RequestHeader(value = "token", required = false) String token, @RequestParam Integer id){
+        Integer idUser=currentUserId(token);
         log.info("delete comment: idUser={}, id={}",idUser, id);
         commentService.delete(idUser, id);
         return Result.success();

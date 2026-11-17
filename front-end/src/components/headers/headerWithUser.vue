@@ -3,8 +3,7 @@ import Logo from '@/components/logo/logoWithName.vue';
 import SignInAndLogInButton from '@/components/topBarButtons/signInAndLogInButton.vue';
 import SearchAndInfoButton from '@/components/topBarButtons/searchAndInfoButton.vue';
 
-import SearchForm from '@/components/forms/searchForm.vue';
-import userCard from '@/components/userCard/userCard.vue';
+import SearchForm from '@/components/searchForm/searchForm.vue';
 </script>
 
 <template>
@@ -18,7 +17,6 @@ import userCard from '@/components/userCard/userCard.vue';
 
     <!-- forms and cards, will be shown by clicking buttons -->
     <SearchForm/>
-    <userCard/>
 
 </template>
 
