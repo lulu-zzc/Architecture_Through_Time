@@ -1,7 +1,7 @@
 package archmap.com.architecturemap.service;
 
 import archmap.com.architecturemap.pojo.Architecture;
-import org.springframework.stereotype.Service;
+import archmap.com.architecturemap.vo.ArchitectureSearchByUserVO;
 
 import java.util.List;
 
@@ -18,4 +18,6 @@ public interface ArchitectureService {
     Architecture searchDetailById(Integer id);
 
     Architecture searchRandom();
+
+    ArchitectureSearchByUserVO searchAllByUser(Integer uploaderId, Integer page);
 }

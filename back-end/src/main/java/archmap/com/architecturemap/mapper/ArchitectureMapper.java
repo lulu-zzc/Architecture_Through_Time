@@ -40,4 +40,6 @@ public interface ArchitectureMapper {
 
     @Update("update detail set main_image = #{newImage} where id_arch = #{idArch} and main_image = #{oldImage}")
     int replaceMainImageIfMatches(Integer idArch, String oldImage, String newImage);
+
+    List<Architecture> searchAllByUser(Integer uploaderId);
 }

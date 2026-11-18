@@ -3,12 +3,14 @@ package archmap.com.architecturemap.service.impl;
 import archmap.com.architecturemap.mapper.*;
 import archmap.com.architecturemap.pojo.Architecture;
 import archmap.com.architecturemap.service.ArchitectureService;
+import archmap.com.architecturemap.vo.ArchitectureSearchByUserVO;
+import com.github.pagehelper.Page;
+import com.github.pagehelper.PageHelper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
@@ -86,5 +88,13 @@ public class ArchitectureServiceImpl implements ArchitectureService {
         int num = random.nextInt(tot) + 1;
         log.info("get Architecture id="+num);
         return searchDetailById(num);
+    }
+
+    @Override
+    public ArchitectureSearchByUserVO  searchAllByUser(Integer uploaderId, Integer page) {
+        PageHelper.startPage(page, 6);
+        List<Architecture> list = architectureMapper.searchAllByUser(uploaderId);
+        Page<Architecture> result = (Page<Architecture>) list;
+        return new ArchitectureSearchByUserVO(result.getPages(), result.getTotal(), result.getResult());
     }
 }

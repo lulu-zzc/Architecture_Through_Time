@@ -42,11 +42,11 @@ public class CommentController {
     }
 
     @GetMapping("/user")
-    public Result searchByUser(Integer idUser,Integer page){
+    public Result searchByUser(@RequestHeader(value = "token", required = false) String token, @RequestParam Integer page) {
+        Integer idUser = currentUserId(token);
         log.info("search comments by user: idUser={}, page={}", idUser, page);
         return Result.success(commentService.searchByUser(idUser, page));
     }
-
 
 
 

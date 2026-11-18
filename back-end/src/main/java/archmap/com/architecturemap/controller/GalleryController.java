@@ -11,6 +11,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.Map;
 
 @Slf4j
@@ -38,7 +39,8 @@ public class GalleryController {
     }
 
     @GetMapping
-    public Result searchByUser(Integer idUser, Integer page){
+    public Result searchByUser(@RequestHeader(value = "token", required = false) String token, @RequestParam Integer page) {
+        Integer idUser = currentUserId(token);
         log.info("search gallery by user: idUser={}, page={}", idUser, page);
         return Result.success(galleryService.searchByUser(idUser, page));
     }
@@ -51,5 +53,17 @@ public class GalleryController {
         return Result.success(Map.of("ossDeletionPending", ossDeletionPending));
     }
 
+    @DeleteMapping("/all")
+    public Result deleteGalleryByUser(@RequestHeader(value = "token", required = false) String token) {
+        Integer idUser = currentUserId(token);
+        List<Integer> deletedIds = galleryService.deleteGalleryByUser(idUser);
+        boolean ossDeletionPending = false;
+        for (Integer idGallery : deletedIds) {
+            if (!pendingOssDeleteService.tryDelete(idGallery)) {
+                ossDeletionPending = true;
+            }
+        }
+        return Result.success(Map.of("deletedCount", deletedIds.size(), "ossDeletionPending", ossDeletionPending));
+    }
 
 }

@@ -16,16 +16,18 @@
             <result column="style" property="style"/>
             <result column="location" property="location"/>
             <result column="construction_period" property="constructionPeriod"/>
+            <result column="main_image" property="mainImage"/>
         </collection>
     </resultMap>
 
     <select id="searchByUser" resultMap="resSearchByUser">
         select c.id, c.id_arch, c.id_user, c.comment, c.create_time, c.update_time,
-        a.id a_id,a.name, a.style,
-        d.location, d.construction_period
-        from comment c left join architecture a on c.id_arch=a.id
-        left join detail d on a.id=d.id_arch
-        where c.id_user=#{idUser}
+        a.id a_id, a.name, a.style,
+        d.location, d.construction_period, d.main_image
+        from comment c
+        left join architecture a on c.id_arch = a.id
+        left join detail d on a.id = d.id_arch
+        where c.id_user = #{idUser}
     </select>
 
     <resultMap id="resSearchByArch" type="archmap.com.architecturemap.pojo.Comment">

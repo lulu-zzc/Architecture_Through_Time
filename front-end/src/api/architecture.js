@@ -16,3 +16,7 @@ export const searchDetailByIdApi=(id)=>{
     return request.get(`/architecture/detail/${id}`);
 }
 
+export const searchAllByUserApi=(page) => {
+    return request.get('/architecture/user', {params: { page } })
+}
+

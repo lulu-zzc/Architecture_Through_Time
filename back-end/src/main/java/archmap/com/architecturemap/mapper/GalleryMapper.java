@@ -44,4 +44,7 @@ public interface GalleryMapper {
 
     @Select("select image from gallery where id_arch = #{idArch} and state = 1 order by likes desc, id limit 1")
     String findNextMainImage(Integer idArch);
+
+    @Select("select id from gallery where uploader_id = #{idUser} order by id")
+    List<Integer> findIdsByUploader(Integer idUser);
 }

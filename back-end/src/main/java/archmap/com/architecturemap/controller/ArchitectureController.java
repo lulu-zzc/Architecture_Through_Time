@@ -3,9 +3,12 @@ package archmap.com.architecturemap.controller;
 import archmap.com.architecturemap.pojo.Architecture;
 import archmap.com.architecturemap.pojo.Result;
 import archmap.com.architecturemap.service.ArchitectureService;
+import archmap.com.architecturemap.utils.JwtUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -15,6 +18,14 @@ import java.util.List;
 public class ArchitectureController {
     @Autowired
     private ArchitectureService architectureService;
+
+    private Integer currentUserId(String token) {
+        try {
+            return JwtUtils.getUserId(token);
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or expired token");
+        }
+    }
 
     @GetMapping
     public Result searchAll(Integer startYear, Integer endYear, @RequestParam List<Integer> style){
@@ -47,5 +58,14 @@ public class ArchitectureController {
     public Result searchRandom(){
         log.info("search randomly");
         return Result.success(architectureService.searchRandom());
+    }
+
+    @GetMapping("/user")
+    public Result searchAllByUser(@RequestHeader(value = "token", required = false) String token, @RequestParam Integer page) {
+        Integer uploaderId = currentUserId(token);
+        if (page == null || page < 1)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "page must be at least 1");
+        log.info("search architectures uploaded by user: uploaderId={}, page={}", uploaderId, page);
+        return Result.success(architectureService.searchAllByUser(uploaderId, page));
     }
 }

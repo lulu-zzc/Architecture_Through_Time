@@ -35,4 +35,13 @@
         </where>
     </select>
 
+    <select id="searchAllByUser" resultType="archmap.com.architecturemap.pojo.Architecture">
+        select arch.id, arch.name, arch.style,
+        detail.location, detail.construction_period, detail.main_image
+        from architecture arch
+        left join detail on arch.id = detail.id_arch
+        where detail.uploader_id = #{uploaderId}
+        order by arch.id desc
+    </select>
+
 </mapper>

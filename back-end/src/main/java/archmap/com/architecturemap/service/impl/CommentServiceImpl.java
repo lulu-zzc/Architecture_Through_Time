@@ -18,7 +18,7 @@ import java.util.List;
 public class CommentServiceImpl implements CommentService {
     @Autowired
     private CommentMapper commentMapper;
-    private Integer pageSize=15; //15
+    private Integer pageSize=10; //10
 
     @Override
     public void insert(Comment comment) {
