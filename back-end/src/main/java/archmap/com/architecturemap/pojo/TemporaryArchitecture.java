@@ -19,6 +19,7 @@ public class TemporaryArchitecture {
     private String comment;
     private LocalDateTime createTime;
     private Integer state;
+    private Integer idArch;
 
     private Architecture architecture;
 }

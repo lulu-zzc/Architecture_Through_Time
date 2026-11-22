@@ -5,9 +5,11 @@ import archmap.com.architecturemap.dto.VerifyVerificationCodeRequestDTO;
 import archmap.com.architecturemap.vo.VerificationCodeChallengeVO;
 
 public interface PendingEmailChangeService {
+    record EmailVerificationResult(boolean valid, int attemptsRemaining) {}
+
     VerificationCodeChallengeVO requestEmailChange(Integer userId, UserController.RequestEmailChangeRequest request);
 
-    boolean verifyEmailChange(Integer userId, VerifyVerificationCodeRequestDTO request);
+    EmailVerificationResult verifyEmailChange(Integer userId, VerifyVerificationCodeRequestDTO request);
 
     void clean();
 }

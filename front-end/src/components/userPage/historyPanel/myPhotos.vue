@@ -1,28 +1,19 @@
 <script setup>
-import {
-  computed,
-  nextTick,
-  onActivated,
-  onMounted,
-  ref
-} from 'vue'
-import {
-  deleteGalleryApi,
-  deleteAllApi,
-  searchByUserApi
-} from '@/api/gallery'
+import {computed, nextTick, onActivated, onMounted, ref} from 'vue'
+import { deleteGalleryApi, searchByUserApi } from '@/api/gallery'
 import { ElMessage } from 'element-plus'
 
-const pageSize = 4
+const pageSize = 15
 
-// photos 只保存后端返回的当前页照片。
 const photos = ref([])
 const totalImages = ref(0)
 const currentPage = ref(1)
 const loading = ref(true)
 const loadError = ref('')
+const photoGridArea = ref(null)
 
-const portraitImages = ref({})
+const imageKinds = ref({})
+
 const confirmation = ref(null)
 const confirming = ref(false)
 const confirmError = ref('')
@@ -35,35 +26,71 @@ const totalPages = computed(() =>
   Math.max(1, Math.ceil(totalImages.value / pageSize))
 )
 
-const visiblePhotos = computed(() => photos.value)
+const confirmTitle = computed(() => 'Delete this photo?')
+const confirmButtonText = computed(() => 'Delete Photo')
 
-const confirmTitle = computed(() =>
-  confirmation.value?.type === 'all'
-    ? 'Clear all history?'
-    : 'Delete this photo?'
-)
 
-const confirmButtonText = computed(() =>
-  confirmation.value?.type === 'all'
-    ? 'Clear History'
-    : 'Delete Photo'
-)
+const photoRows = computed(() => {
+  const rows = []
+
+  const openRows = {
+    landscape: null,
+    compact: null
+  }
+
+  for (const photo of photos.value) {
+    const kind = imageKinds.value[photo.id]
+    const layout =
+      kind === 'portrait' || kind === 'square'
+        ? 'compact'
+        : 'landscape'
+
+    const capacity = layout === 'landscape' ? 2 : 3
+    let row = openRows[layout]
+
+    if (!row) {
+      row = {
+        key: `${layout}-${photo.id}`,
+        layout,
+        photos: []
+      }
+
+      rows.push(row)
+      openRows[layout] = row
+    }
+
+    row.photos.push(photo)
+
+    if (row.photos.length === capacity) {
+      openRows[layout] = null
+    }
+  }
+
+  return rows
+})
 
 function formatDate(value) {
   if (!value) return 'Time unavailable'
   return String(value).replace('T', ' ').slice(0, 19)
 }
 
-function detectPortrait(event, photoId) {
+function detectImageKind(event, photoId) {
   const { naturalWidth, naturalHeight } = event.target
   if (!naturalWidth || !naturalHeight) return
 
-  portraitImages.value[photoId] =
-    naturalWidth / naturalHeight <= 0.87
+  const ratio = naturalWidth / naturalHeight
+
+  imageKinds.value[photoId] =
+    ratio >= 1.15
+      ? 'landscape'
+      : ratio <= 0.87
+        ? 'portrait'
+        : 'square'
 }
 
 async function loadPage(page = 1) {
   const requestedPage = Math.max(1, Number(page) || 1)
+  const previousPage = currentPage.value
   const requestId = ++latestRequest
 
   loading.value = true
@@ -72,26 +99,30 @@ async function loadPage(page = 1) {
   try {
     const response = await searchByUserApi(requestedPage)
 
-    // 如果用户快速切换页面，忽略较早请求的返回结果。
     if (requestId !== latestRequest) return false
 
     if (
       response?.code !== 1 ||
       !Array.isArray(response.data?.galleries)
     ) {
-      throw new Error(response?.msg || 'Could not load your photos')
+      throw new Error(
+        response?.msg || 'Could not load your photos'
+      )
     }
 
     const count = Number(response.data.totImage)
+
     if (!Number.isFinite(count) || count < 0) {
       throw new Error('Invalid photo count')
     }
 
     totalImages.value = count
 
-    const lastPage = Math.max(1, Math.ceil(count / pageSize))
+    const lastPage = Math.max(
+      1,
+      Math.ceil(count / pageSize)
+    )
 
-    // 删除了最后一页的最后一张时，回到前一页。
     if (requestedPage > lastPage) {
       return await loadPage(lastPage)
     }
@@ -108,6 +139,12 @@ async function loadPage(page = 1) {
       }))
 
     currentPage.value = requestedPage
+
+    // 翻页时从照片列表顶部开始看。
+    if (requestedPage !== previousPage && photoGridArea.value) {
+      photoGridArea.value.scrollTop = 0
+    }
+
     return true
   } catch (error) {
     if (requestId !== latestRequest) return false
@@ -133,10 +170,10 @@ onMounted(() => {
 })
 
 onActivated(() => {
-  // KeepAlive 首次激活时，onMounted 已经发起请求。
   if (hasActivated) {
     loadPage(currentPage.value)
   }
+
   hasActivated = true
 })
 
@@ -165,9 +202,7 @@ async function confirmDeletion() {
   confirmError.value = ''
 
   try {
-    const response = action.type === 'all'
-      ? await deleteAllApi()
-      : await deleteGalleryApi(action.photo.id)
+    const response = await deleteGalleryApi(action.photo.id)
 
     if (response?.code !== 1) {
       throw new Error(
@@ -176,27 +211,15 @@ async function confirmDeletion() {
     }
 
     confirmation.value = null
+    delete imageKinds.value[action.photo.id]
 
-    if (action.type === 'all') {
-      ++latestRequest
-      photos.value = []
-      portraitImages.value = {}
-      totalImages.value = 0
-      currentPage.value = 1
-      loading.value = false
-      loadError.value = ''
-
-      ElMessage.success('Your photos have been cleared')
-      return
-    }
-
-    delete portraitImages.value[action.photo.id]
-
-    // 先移除已删除的照片，再向后端重新读取这一页。
     photos.value = photos.value.filter(
       photo => photo.id !== action.photo.id
     )
-    totalImages.value = Math.max(0, totalImages.value - 1)
+    totalImages.value = Math.max(
+      0,
+      totalImages.value - 1
+    )
 
     const nextPage = Math.min(
       currentPage.value,
@@ -220,81 +243,133 @@ async function confirmDeletion() {
 
 <template>
   <section class="my-photos" :aria-busy="loading">
-    <p class="description">
+    <p
+      v-if="loading || (!loadError && totalImages > 0)"
+      class="description"
+    >
       Your uploads ({{ totalImages }} items)
     </p>
 
-    <div class="photo-grid-area">
+    <div
+      ref="photoGridArea"
+      class="photo-grid-area"
+      :class="{
+        'photo-grid-area--empty':
+          !loading && !loadError && totalImages === 0
+      }"
+    >
       <p v-if="loading" class="empty-state">
         Loading your photos...
       </p>
 
-      <p v-else-if="loadError" class="load-error">
+      <p v-else-if="loadError" class="load-error" role="alert">
         {{ loadError }}
-        <button type="button" @click="loadPage(currentPage)">
+
+        <button
+          type="button"
+          @click="loadPage(currentPage)"
+        >
           Retry
         </button>
       </p>
 
-      <div v-else-if="visiblePhotos.length" class="photo-grid">
-        <article
-          v-for="photo in visiblePhotos"
-          :key="photo.id"
-          class="photo-card"
+      <div v-else-if="photoRows.length" class="photo-list">
+        <div
+          v-for="row in photoRows"
+          :key="row.key"
+          class="photo-row"
+          :class="row.layout"
         >
-          <div
-            class="photo-preview"
-            :style="{
-              '--photo-image': photo.image
-                ? `url('${photo.image}')`
-                : 'none'
-            }"
+          <article
+            v-for="photo in row.photos"
+            :key="photo.id"
+            class="photo-card"
           >
-            <img
-              v-if="photo.image"
-              :src="photo.image"
-              :alt="`${photo.archName}: ${photo.caption || 'photo'}`"
-              :class="{ 'portrait-image': portraitImages[photo.id] }"
-              @load="detectPortrait($event, photo.id)"
-              @error="photo.image = ''"
+            <div
+              class="photo-preview"
+              :style="{
+                '--photo-image': photo.image
+                  ? `url('${photo.image}')`
+                  : 'none'
+              }"
             >
-
-            <div class="photo-info">
-              <span
-                class="architecture-name"
-                :title="photo.archName"
+              <img
+                v-if="photo.image"
+                :src="photo.image"
+                :alt="`${photo.archName}: ${photo.caption || 'photo'}`"
+                :class="{
+                  'portrait-image':
+                    imageKinds[photo.id] === 'portrait'
+                }"
+                @load="detectImageKind($event, photo.id)"
+                @error="photo.image = ''"
               >
-                {{ photo.archName }}
-              </span>
 
-              <time
-                class="upload-time"
-                :datetime="photo.uploadTime || undefined"
+              <div class="photo-info">
+                <span
+                  class="architecture-name"
+                  :title="photo.archName"
+                >
+                  {{ photo.archName }}
+                </span>
+
+                <time
+                  class="upload-time"
+                  :datetime="photo.uploadTime || undefined"
+                >
+                  Uploaded · {{ formatDate(photo.uploadTime) }}
+                </time>
+              </div>
+
+              <button
+                type="button"
+                class="delete-photo"
+                :aria-label="`Delete photo: ${photo.caption || photo.archName}`"
+                title="Delete photo"
+                :disabled="loading || confirming"
+                @click="openConfirmation('one', photo)"
               >
-                Uploaded · {{ formatDate(photo.uploadTime) }}
-              </time>
+                <el-icon><Delete /></el-icon>
+              </button>
             </div>
+          </article>
+        </div>
+      </div>
 
-            <button
-              type="button"
-              class="delete-photo"
-              :aria-label="`Delete photo: ${photo.caption || photo.archName}`"
-              title="Delete photo"
-              :disabled="confirming"
-              @click="openConfirmation('one', photo)"
-            >
-              <el-icon><Delete /></el-icon>
-            </button>
-          </div>
-        </article>
+      <div v-else-if="totalImages === 0" class="my-photos-empty">
+        <div class="my-photos-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <circle cx="9" cy="9" r="1.5" />
+            <path d="m3 18 6-6 3 3 3-3 6 6" />
+          </svg>
+        </div>
+
+        <h3>You haven’t uploaded any photos yet</h3>
+
+        <div class="my-photos-empty-copy">
+          Share your own photos of<br />
+          buildings with the community.
+        </div>
+
+        <RouterLink to="/home" class="my-photos-empty-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5Z" />
+            <path d="M9 3v15.5M15 5.5V21" />
+          </svg>
+          Explore the map
+        </RouterLink>
       </div>
 
       <p v-else class="empty-state">
-        No photos uploaded yet.
+        No photos to show on this page.
       </p>
     </div>
 
-    <div class="pagination">
+    <div
+      v-if="totalImages > 0 && !loadError"
+      class="pagination"
+    >
       <button
         type="button"
         aria-label="Previous page"
@@ -313,16 +388,6 @@ async function confirmDeletion() {
         @click="loadPage(currentPage + 1)"
       >
         <el-icon><ArrowRight /></el-icon>
-      </button>
-    </div>
-
-    <div class="footer">
-      <button
-        type="button"
-        :disabled="totalImages === 0 || loading || confirming"
-        @click="openConfirmation('all')"
-      >
-        Clear All History
       </button>
     </div>
 
@@ -401,11 +466,108 @@ async function confirmDeletion() {
   scrollbar-color: #c8bba8 transparent;
 }
 
-.photo-grid {
+.photo-grid-area--empty {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px 16px;
+  place-items: center;
+}
+
+.my-photos-empty {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 12px 32px;
+  text-align: center;
+}
+
+.my-photos-empty-icon {
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #e1d5bc;
+  border-radius: 50%;
+  background: #f3eddf;
+  color: #b8922a;
+}
+
+.my-photos-empty-icon svg {
+  width: 50px;
+  height: 50px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.my-photos-empty h3 {
+  margin: 15px 0 10px;
+  color: #302b25;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.my-photos-empty-copy {
+  color: #7a6a54;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.my-photos-empty-link {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 28px;
+  padding: 0 30px;
+  border-radius: 18px;
+  background: #b89217;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.my-photos-empty-link:hover {
+  background: #a78312;
+}
+
+.my-photos-empty-link:focus-visible {
+  outline: 3px solid #6f5210;
+  outline-offset: 3px;
+}
+
+.my-photos-empty-link svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.photo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   padding: 2px 4px 8px 0;
+}
+
+.photo-row {
+  display: grid;
+  gap: 14px;
+}
+
+.photo-row.landscape {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.photo-row.compact {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .photo-card {
@@ -415,11 +577,17 @@ async function confirmDeletion() {
 .photo-preview {
   position: relative;
   width: 100%;
-  height: 152px;
+  height: 192px;
+  width:340px;
   overflow: hidden;
   border: 1.5px solid #e0d5c3;
   border-radius: 10px;
   background: #829eae;
+}
+
+.photo-row.compact .photo-preview {
+  height: 258px;
+  width:212px;
 }
 
 .photo-preview::before {
@@ -581,32 +749,6 @@ async function confirmDeletion() {
   font-weight: 700;
 }
 
-.footer {
-  display: flex;
-  flex-shrink: 0;
-  justify-content: flex-end;
-  margin-top: 10px;
-  padding-top: 15px;
-  border-top: 1px solid #e0d5c3;
-}
-
-.footer button {
-  padding: 10px 20px;
-  border: 1.5px solid #edaaa1;
-  border-radius: 9px;
-  background: #fffdf8;
-  color: #c73d2c;
-  font: inherit;
-  font-size: 13px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.footer button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
 .confirm-overlay {
   position: fixed;
   z-index: 10000;
@@ -687,9 +829,20 @@ async function confirmDeletion() {
   cursor: default;
 }
 
-@media (max-width: 600px) {
-  .photo-grid {
+@media (max-width: 720px) {
+  .photo-row.compact {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .photo-row.landscape,
+  .photo-row.compact {
     grid-template-columns: 1fr;
+  }
+
+  .photo-row.compact .photo-preview {
+    height: 200px;
   }
 }
 </style>

@@ -1,15 +1,9 @@
 <script setup>
-import {
-  computed,
-  nextTick,
-  onActivated,
-  onMounted,
-  ref
-} from 'vue'
+import {computed,nextTick,onActivated,onMounted,ref} from 'vue'
 import { ElMessage } from 'element-plus'
 import { deleteApi, searchByUserApi } from '@/api/comment.js'
 
-const pageSize = 10
+const pageSize = 15
 const tones = ['blue', 'slate', 'sand', 'olive']
 
 const comments = ref([])
@@ -182,16 +176,23 @@ async function confirmDelete() {
 
 <template>
   <section class="my-comments" :aria-busy="loading">
-    <p class="description">
+    <p
+      v-if="loading || (!loadError && totalComments > 0)"
+      class="description"
+    >
       Your comments ({{ totalComments }} items)
     </p>
 
-    <div ref="listArea" class="comment-list-area">
+    <div
+      ref="listArea"
+      class="comment-list-area"
+      :class="{ 'comment-list-area--empty': !loading && !loadError && totalComments === 0 }"
+    >
       <p v-if="loading" class="empty-state">
         Loading your comments...
       </p>
 
-      <p v-else-if="loadError" class="load-error">
+      <p v-else-if="loadError" class="load-error" role="alert">
         {{ loadError }}
         <button type="button" @click="loadPage(currentPage)">
           Retry
@@ -248,16 +249,42 @@ async function confirmDelete() {
         </article>
       </div>
 
+      <div v-else-if="totalComments === 0" class="comments-empty">
+        <div class="comments-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9
+                 l-5 4v-4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"
+            />
+          </svg>
+        </div>
+
+        <h3>No comments yet</h3>
+
+        <div class="comments-empty-copy">
+          Join the conversation on any<br />
+          building page.
+        </div>
+
+        <RouterLink to="/home" class="comments-empty-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5Z" />
+            <path d="M9 3v15.5M15 5.5V21" />
+          </svg>
+          Explore the map
+        </RouterLink>
+      </div>
+
       <p v-else class="empty-state">
-        No comments yet.
+        No comments to show on this page.
       </p>
     </div>
 
-    <div class="pagination">
+    <div v-if="totalComments > 0 && !loadError" class="pagination">
       <button
         type="button"
         aria-label="Previous page"
-        :disabled="currentPage === 1 || loading || deleting || !!loadError"
+        :disabled="currentPage === 1 || loading || deleting"
         @click="loadPage(currentPage - 1)"
       >
         <el-icon><ArrowLeft /></el-icon>
@@ -268,7 +295,7 @@ async function confirmDelete() {
       <button
         type="button"
         aria-label="Next page"
-        :disabled="currentPage === totalPages || loading || deleting || !!loadError"
+        :disabled="currentPage === totalPages || loading || deleting"
         @click="loadPage(currentPage + 1)"
       >
         <el-icon><ArrowRight /></el-icon>
@@ -348,6 +375,90 @@ async function confirmDelete() {
   min-height: 0;
   overflow-y: auto;
   scrollbar-color: #c8bba8 transparent;
+}
+
+.comment-list-area--empty {
+  display: grid;
+  place-items: center;
+}
+
+.comments-empty {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 12px 32px;
+  text-align: center;
+}
+
+.comments-empty-icon {
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #e1d5bc;
+  border-radius: 50%;
+  background: #f3eddf;
+  color: #b8922a;
+}
+
+.comments-empty-icon svg {
+  width: 50px;
+  height: 50px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.comments-empty h3 {
+  margin: 15px 0 10px;
+  color: #302b25;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.comments-empty-copy {
+  color: #7a6a54;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.comments-empty-link {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 28px;
+  padding: 0 30px;
+  border-radius: 18px;
+  background: #b89217;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.comments-empty-link:hover {
+  background: #a78312;
+}
+
+.comments-empty-link:focus-visible {
+  outline: 3px solid #6f5210;
+  outline-offset: 3px;
+}
+
+.comments-empty-link svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .comment-list {

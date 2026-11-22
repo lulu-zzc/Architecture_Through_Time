@@ -17,7 +17,7 @@ import java.util.List;
 public class SavedArchitectureServiceImpl implements SavedArchitectureService {
     @Autowired
     private SavedArchitectureMapper savedArchitectureMapper;
-    private Integer pageSize=6; //6
+    private Integer pageSize=12; //12
 
     @Override
     public void insert(SavedArchitecture savedArchitecture) {

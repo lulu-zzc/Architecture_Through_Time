@@ -20,7 +20,7 @@ public class LikedImageServiceImpl implements LikedImageService {
     private LikedImageMapper likedImageMapper;
     @Autowired
     private GalleryMapper galleryMapper;
-    private Integer pageSize=6; //6
+    private Integer pageSize=12; //12
 
     @Transactional(rollbackFor = {Exception.class})
     @Override

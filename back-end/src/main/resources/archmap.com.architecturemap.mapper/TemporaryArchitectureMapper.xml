@@ -25,20 +25,13 @@
         <result column="comment" property="comment"/>
         <result column="create_time" property="createTime"/>
         <result column="state" property="state"/>
-        <collection property="architecture" ofType="archmap.com.architecturemap.pojo.Architecture">
-            <id column="a_id" property="id"/>
-            <result column="name" property="name"/>
-            <result column="style" property="style"/>
-            <result column="d_location" property="location"/>
-            <result column="construction_period" property="constructionPeriod"/>
-        </collection>
+        <result column="id_arch" property="idArch"/>
     </resultMap>
 
     <select id="searchByUser" resultMap="resSearchByUser">
-        select t.id, t.id_user, t.name, t.location, t.image, t.comment, t.create_time, t.state,
-        a.id a_id ,a.name, a.style,
-        d.location d_location, d.construction_period
-        from temporaryArchitecture t left join architecture a on t.name=a.name
-        left join detail d on a.id=d.id_arch where t.id_user=#{idUser}
+        select id, id_arch, id_user, name, location, image, comment, create_time, state
+        from temporaryArchitecture
+        where id_user = #{idUser}
+        order by create_time desc, id desc
     </select>
 </mapper>

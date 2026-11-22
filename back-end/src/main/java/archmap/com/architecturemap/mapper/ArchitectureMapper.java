@@ -2,6 +2,7 @@ package archmap.com.architecturemap.mapper;
 
 import archmap.com.architecturemap.pojo.Architecture;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
@@ -42,4 +43,6 @@ public interface ArchitectureMapper {
     int replaceMainImageIfMatches(Integer idArch, String oldImage, String newImage);
 
     List<Architecture> searchAllByUser(Integer uploaderId);
+
+    List<Architecture> searchByIdsAndUploader(@Param("ids") List<Integer> ids, @Param("uploaderId") Integer uploaderId);
 }

@@ -58,7 +58,16 @@ export const useLogInAndSignUpStore=defineStore('logInAndSignUpStore', ()=>{
         accountState.value=ACCOUNT_STATE.LOGINWITHCODE;
     };
 
+    function signOut() {
+        localStorage.removeItem('loginUser');
+        localStorage.removeItem('token');
+        userMe.id = null;
+        userMe.username = null;
+        userMe.avatar = null;
+        accountState.value = ACCOUNT_STATE.NONE;
+    };
+
     return {accountState, userMe,
-        signUp, logIn, logInSuccess, haveAccount, loginWithCode,
+        signUp, logIn, logInSuccess, haveAccount, loginWithCode, signOut,
         ACCOUNT_STATE};
 });

@@ -1,4 +1,11 @@
 <script setup>
+import { nextTick, onBeforeUnmount, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore'
+import { ElMessage } from 'element-plus'
+import { updateAvatarApi } from '@/api/user'
+import { uploadApi } from '@/api/otherApi'
+
 defineProps({
   user: {
     type: Object,
@@ -10,38 +17,225 @@ defineProps({
   },
 })
 
-const emit = defineEmits(['select'])
+const emit = defineEmits(['select', 'avatar-updated'])
+const router = useRouter()
+const loginStore = useLogInAndSignUpStore()
+
+const signOutConfirmation = ref(false)
+const signOutTrigger = ref(null)
+const cancelButton = ref(null)
+const confirmButton = ref(null)
 
 const sectionIndex = {
   profile: 0,
-  avatar: 1,
-  history: 2,
-  password: 3,
-  preferences: 4,
+  history: 1,
+  password: 2,
+  preferences: 3,
 }
+
+//sign out
+async function openSignOutConfirmation() {
+  if (signOutConfirmation.value) return
+
+  signOutConfirmation.value = true
+  await nextTick()
+  cancelButton.value?.focus()
+}
+
+async function closeSignOutConfirmation() {
+  signOutConfirmation.value = false
+  await nextTick()
+  signOutTrigger.value?.focus()
+}
+
+function keepFocusInDialog(event) {
+  if (event.key !== 'Tab') return
+
+  const first = cancelButton.value
+  const last = confirmButton.value
+  if (!first || !last) return
+
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+function confirmSignOut() {
+  if (!signOutConfirmation.value) return
+  signOutConfirmation.value = false
+  loginStore.signOut()
+  router.replace('/home')
+}
+
+//avatar dialog
+const avatarDialogOpen = ref(false)
+const avatarEditTrigger = ref(null)
+const avatarUploadButton = ref(null)
+const avatarSaveButton = ref(null)
+const avatarFileInput = ref(null)
+const selectedAvatar = ref(null)
+const avatarPreviewUrl = ref('')
+const savingAvatar = ref(false)
+const uploadedAvatarUrl = ref('')
+
+async function openAvatarDialog() {
+  avatarDialogOpen.value = true
+  await nextTick()
+  avatarUploadButton.value?.focus()
+}
+
+async function closeAvatarDialog() {
+  if (savingAvatar.value) return
+  avatarDialogOpen.value = false
+  selectedAvatar.value = null
+  uploadedAvatarUrl.value = ''
+  if (avatarPreviewUrl.value) {
+    URL.revokeObjectURL(avatarPreviewUrl.value)
+    avatarPreviewUrl.value = ''
+  }
+  if (avatarFileInput.value) avatarFileInput.value.value = ''
+  await nextTick()
+  avatarEditTrigger.value?.focus()
+}
+
+function chooseAvatar() {
+  if (!savingAvatar.value) avatarFileInput.value?.click()
+}
+
+function onAvatarFileChange(event) {
+  const file = event.target.files?.[0]
+  if (!file || savingAvatar.value) return
+
+  if (!['image/jpeg', 'image/png', 'image/gif'].includes(file.type)) {
+    ElMessage.warning('Please choose a JPG, PNG, or GIF image.')
+    event.target.value = ''
+    return
+  }
+
+  if (file.size > 8 * 1024 * 1024) {
+    ElMessage.warning('The image must be 8MB or smaller.')
+    event.target.value = ''
+    return
+  }
+
+  if (avatarPreviewUrl.value) {
+    URL.revokeObjectURL(avatarPreviewUrl.value)
+  }
+
+  selectedAvatar.value = file
+  uploadedAvatarUrl.value = ''
+  avatarPreviewUrl.value = URL.createObjectURL(file)
+}
+
+function keepAvatarFocusInDialog(event) {
+  if (event.key !== 'Tab') return
+  const first = avatarUploadButton.value
+  const last = avatarSaveButton.value
+  if (!first || !last) return
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first.focus()
+  }
+}
+
+async function saveAvatar() {
+  if (savingAvatar.value) return
+  if (!selectedAvatar.value) {
+    ElMessage.warning('Please choose an image first.')
+    return
+  }
+  savingAvatar.value = true
+  let savedUrl = ''
+  try {
+    let avatarUrl = uploadedAvatarUrl.value
+    if (!avatarUrl) {
+      const uploadResult = await uploadApi(selectedAvatar.value)
+      if (uploadResult?.code !== 1 ||typeof uploadResult.data !== 'string' ||!uploadResult.data.trim()) 
+        throw new Error(uploadResult?.msg || 'Could not upload the image.')
+      avatarUrl = uploadResult.data
+      uploadedAvatarUrl.value = avatarUrl
+    }
+    const updateResult = await updateAvatarApi({ avatar: avatarUrl })
+    if (updateResult?.code !== 1) {
+      throw new Error(updateResult?.msg || 'Could not save your avatar.')
+    }
+    savedUrl = avatarUrl
+  } catch (error) {
+    console.error('Updating avatar failed:', error)
+    if (!error?.isAxiosError) ElMessage.error(error?.message || 'Could not save your avatar.')
+  } finally {
+    savingAvatar.value = false
+  }
+
+  if (!savedUrl) return
+  loginStore.userMe.avatar = savedUrl
+
+  try {
+    const savedUser = JSON.parse(localStorage.getItem('loginUser') || 'null')
+    if (savedUser?.token) {
+      localStorage.setItem('loginUser',JSON.stringify({ ...savedUser, avatar: savedUrl }),)
+    }
+  } catch (error) {
+    console.warn('Could not update the cached avatar:', error)
+  }
+  emit('avatar-updated', savedUrl)
+  ElMessage.success('Avatar updated.')
+  await closeAvatarDialog()
+}
+
+onBeforeUnmount(() => {
+  if (avatarPreviewUrl.value) URL.revokeObjectURL(avatarPreviewUrl.value)
+})
 
 </script>
 
 <template>
   <aside class="sidebar">
     <section class="identity-card">
-      <img
-        v-if="user?.avatar"
-        class="avatar"
-        :src="user.avatar"
-        alt="Your avatar"
+      <div class="avatar-wrap">
+        <img
+          v-if="user?.avatar"
+          class="avatar"
+          :src="user.avatar"
+          alt="Your avatar"
+        >
+        <div v-else class="avatar avatar-placeholder">
+          <el-icon><User /></el-icon>
+        </div>
+
+       <button
+        ref="avatarEditTrigger"
+        type="button"
+        class="avatar-edit"
+        aria-label="Change avatar"
+        title="Change avatar"
+        aria-haspopup="dialog"
+        @click="openAvatarDialog"
       >
-      <div v-else class="avatar avatar-placeholder">
-        <el-icon><User /></el-icon>
+        <el-icon><EditPen /></el-icon>
+      </button>
       </div>
 
       <h1>{{ user?.username || 'Your profile' }}</h1>
       <p class="email">{{ user?.email || '' }}</p>
 
-      <div class="badge">
-        <el-icon><Star /></el-icon>
-        <span>Explorer</span>
-      </div>
+      <button
+        ref="signOutTrigger"
+        type="button"
+        class="badge"
+        aria-haspopup="dialog"
+        @click="openSignOutConfirmation"
+      >
+        <el-icon><Promotion /></el-icon>
+        <span>Sign Out</span>
+      </button>
     </section>
 
     <nav
@@ -60,17 +254,6 @@ const sectionIndex = {
       >
         <el-icon><User /></el-icon>
         <span>Profile Info</span>
-      </button>
-
-      <button
-        class="nav-item"
-        :class="{ active: activeSection === 'avatar' }"
-        :aria-current="activeSection === 'avatar' ? 'page' : undefined"
-        type="button"
-        @click="emit('select', 'avatar')"
-      >
-        <el-icon><Picture /></el-icon>
-        <span>Change Avatar</span>
       </button>
 
       <button
@@ -107,6 +290,120 @@ const sectionIndex = {
       </button>
     </nav>
   </aside>
+
+  <Teleport to="body">
+    <div
+      v-if="signOutConfirmation"
+      class="signout-overlay"
+      @click.self="closeSignOutConfirmation"
+    >
+      <section
+        class="signout-card"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="signout-title"
+        aria-describedby="signout-description"
+        @keydown="keepFocusInDialog"
+        @keydown.esc.stop.prevent="closeSignOutConfirmation"
+      >
+        <div class="signout-icon" aria-hidden="true">
+          <el-icon><Promotion /></el-icon>
+        </div>
+
+        <h2 id="signout-title" class="signout-title">
+          Sign out?
+        </h2>
+
+        <p id="signout-description" class="signout-description">
+          Are you sure you want to sign out of your account?
+        </p>
+
+        <div class="signout-actions">
+          <button
+            ref="cancelButton"
+            type="button"
+            class="signout-cancel"
+            @click="closeSignOutConfirmation"
+          >
+            Cancel
+          </button>
+
+          <button
+            ref="confirmButton"
+            type="button"
+            class="signout-confirm"
+            @click="confirmSignOut"
+          >
+            Sign Out
+          </button>
+        </div>
+      </section>
+    </div>
+  </Teleport>
+
+  <Teleport to="body">
+    <div
+      v-if="avatarDialogOpen"
+      class="avatar-dialog-overlay"
+      @click.self="closeAvatarDialog"
+    >
+      <section
+        class="avatar-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="avatar-dialog-title"
+        aria-describedby="avatar-dialog-description"
+        @keydown="keepAvatarFocusInDialog"
+        @keydown.esc.stop.prevent="closeAvatarDialog"
+      >
+        <h2 id="avatar-dialog-title">Change Avatar</h2>
+        <p id="avatar-dialog-description">
+          Supports JPG, PNG, GIF — max 8MB
+        </p>
+
+        <input
+          ref="avatarFileInput"
+          class="avatar-file-input"
+          type="file"
+          accept="image/jpeg,image/png,image/gif"
+          @change="onAvatarFileChange"
+        >
+
+        <button
+          ref="avatarUploadButton"
+          type="button"
+          class="avatar-upload-area"
+          :disabled="savingAvatar"
+          @click="chooseAvatar"
+        >
+          <span class="avatar-upload-icon">
+            <img
+              v-if="avatarPreviewUrl"
+              :src="avatarPreviewUrl"
+              alt="Selected avatar preview"
+            >
+            <el-icon v-else><Camera /></el-icon>
+          </span>
+
+          <span class="avatar-upload-text">
+            {{ selectedAvatar ? selectedAvatar.name : 'Click to upload a new avatar' }}
+          </span>
+        </button>
+
+        <div class="avatar-dialog-actions">
+          <button
+            ref="avatarSaveButton"
+            type="button"
+            class="avatar-save-button"
+            :disabled="savingAvatar"
+            @click="saveAvatar"
+          >
+            {{ savingAvatar ? 'Saving...' : 'Save Avatar' }}
+          </button>
+        </div>
+      </section>
+    </div>
+  </Teleport>
 </template>
 
 <style scoped>
@@ -156,6 +453,50 @@ const sectionIndex = {
   font-size: 68px;
 }
 
+.avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 86px;
+  height: 86px;
+}
+
+.avatar-wrap .avatar {
+  display: block;
+}
+
+.avatar-edit {
+  all: unset;
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 2;
+  right: 5px;
+  bottom: 2px;
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid #fffdf8;
+  border-radius: 50%;
+  background: #b8922a;
+  color: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 18%);
+  cursor: pointer;
+}
+
+.avatar-edit .el-icon {
+  font-size: 13.5px;
+}
+
+.avatar-edit:hover {
+  background: #a47f20;
+}
+
+.avatar-edit:focus-visible {
+  outline: 2px solid #b8922a;
+  outline-offset: 3px;
+}
+
+
 .identity-card h1 {
   margin-top: 5px;
   font-size: 14px;
@@ -179,25 +520,32 @@ const sectionIndex = {
 }
 
 .badge {
+  padding: 0;
+  font-family: inherit;
+  cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 84px;
-  height: 22px;
+  width: 90px;
+  height: 26px;
   gap: 5px;
-  margin-top: 15px;
+  margin-top: 13px;
   border: 1px solid #E0D5C3;
   border-radius: 22px;
   background: #f5efe4;
   color: #B8922A;
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 700;
   flex-shrink: 0;
 }
 
+.badge:focus-visible {
+  outline: 2px solid #b8922a;
+  outline-offset: 2px;
+}
+
 .badge .el-icon {
-  color: #000000;
-  font-size: 13px;
+  font-size: 14px;
 }
 
 .profile-nav {
@@ -338,5 +686,212 @@ const sectionIndex = {
   .profile-nav {
     margin-top: 20px;
   }
+}
+
+.signout-overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  background: rgb(43 35 27 / 28%);
+}
+
+.signout-card {
+  box-sizing: border-box;
+  width: min(400px, 100%);
+  padding: 18px 20px 16px;
+  border: 1px solid #e0d5c3;
+  border-radius: 16px;
+  background: #fffdf9;
+  box-shadow: 0 18px 45px rgb(43 35 27 / 13%);
+  text-align: center;
+  font: inherit;
+}
+
+.signout-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 13px;
+  border-radius: 50%;
+  background: #fbf0ee;
+  color: #2b2620;
+  font-size: 24px;
+}
+
+.signout-title {
+  margin: 0 0 5px;
+  color: #2b2620;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.signout-description {
+  margin: 0 0 22px;
+  color: #7a6a54;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.signout-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.signout-actions button {
+  min-height: 40px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.signout-cancel {
+  border: 1.5px solid #e0d5c3;
+  background: #fffdf9;
+  color: #2b2620;
+}
+
+.signout-confirm {
+  border: 1.5px solid #c2382b;
+  background: #c2382b;
+  color: white;
+}
+
+.signout-actions button:focus-visible {
+  outline: 2px solid #b8922a;
+  outline-offset: 2px;
+}
+
+.avatar-dialog-overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(43 35 27 / 14%);
+  font-family: 'Inter', sans-serif;
+}
+
+.avatar-dialog {
+  box-sizing: border-box;
+  width: min(612px, 100%);
+  height: min(428px, calc(100dvh - 32px));
+  overflow: auto;
+  padding: 18px 20px;
+  border: 1px solid #e0d5c3;
+  border-radius: 12px;
+  background: #fffdf9;
+  box-shadow: 0 18px 45px rgb(43 35 27 / 12%);
+  font: inherit;
+  text-align: left;
+}
+
+.avatar-dialog h2 {
+  margin: 0;
+  color: #2b2620;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.avatar-dialog p {
+  margin: 3px 0 0;
+  color: #7a6a54;
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.avatar-file-input {
+  display: none;
+}
+
+.avatar-upload-area {
+  box-sizing: border-box;
+  width: 100%;
+  height: 190px;
+  margin-top: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 2px solid #e0d5c3;
+  border-radius: 10px;
+  background: #fbf7f2;
+  color: #7a6a54;
+  font: inherit;
+  cursor: pointer;
+}
+
+.avatar-upload-icon {
+  box-sizing: border-box;
+  width: 90px;
+  height: 90px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border: 3px solid #E0D5C3;
+  border-radius: 50%;
+  background: #f4eee3;
+  color: #211e19;
+  margin-bottom: 4px;
+}
+
+.avatar-upload-icon .el-icon {
+  font-size: 45px;
+  margin-top: 2px;
+}
+
+.avatar-upload-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.avatar-upload-text {
+  max-width: 90%;
+  overflow: hidden;
+  color: #7a6a54;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.avatar-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+  padding-right: 6px;
+}
+
+.avatar-save-button {
+  width: 150px;
+  height: 40px;
+  border: 0;
+  border-radius: 12px;
+  background: #b8922a;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.avatar-save-button:hover {
+  background: #a47f20;
+}
+
+.avatar-upload-area:focus-visible,
+.avatar-save-button:focus-visible {
+  outline: 2px solid #b8922a;
+  outline-offset: 3px;
 }
 </style>

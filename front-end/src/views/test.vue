@@ -1,11 +1,11 @@
 <script setup>
-import detailedArchInfoCard from '@/components/detailedArchInfoCard/detailedArchInfoCard.vue';
-import addPhotoCard from '@/components/detailedArchInfoCard/addPhotoCard.vue';
+
+import ChangeEmailDialog from '@/components/userPage/profileInfoPanel/changeEmailDialog.vue'
 </script>
 
 <template>
     <div class="testPage">
-      <detailedArchInfoCard id-arch="3"/>
+      <ChangeEmailDialog :open="true" />
     </div>
 </template>
 

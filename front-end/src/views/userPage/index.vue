@@ -1,38 +1,105 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore'
 
 import HeaderWithoutUser from '@/components/headers/headerWithoutUser.vue'
 import UserProfileSidebar from '@/components/userPage/userProfileSidebar.vue'
-import ProfileInfoPanel from '@/components/userPage/profileInfoPanel.vue'
-import ChangeAvatarPanel from '@/components/userPage/changeAvatarPanel.vue'
+import ProfileInfoPanel from '@/components/userPage/profileInfoPanel/profileInfoPanel.vue'
 import HistoryPanel from '@/components/userPage/historyPanel/historyPanel.vue'
 import ChangePasswordPanel from '@/components/userPage/changePasswordPanel.vue'
 import PreferencesPanel from '@/components/userPage/preferencesPanel.vue'
 
+import { searchSelfApi } from '@/api/user'
+import { countryOptions } from '@/constants/country'
+
 const router = useRouter()
+const loginStore = useLogInAndSignUpStore()
 const activeSection = ref('profile')
 
-const user = ref({
-  username: 'Willu Zhong',
-  email: 'willu.zhong@email.com',
-  avatar: 'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcS_WuKsTdih33vTtPGYI_uHvjIV0Mu74-AiDjpOxC_Liw&s',
-  bio: 'I GOT THE AURA',
-  city: 'Seattle',
-  country: 1,
+const user = ref(null)
+const loadingUser = ref(true)
+const userError = ref('')
+
+const countries = computed(() => {
+  const currentCountry = user.value?.country
+  if (currentCountry == null ||countryOptions.some(option => option.id === currentCountry)) 
+    return countryOptions
+
+  return [
+    {
+      id: currentCountry,
+      name: `Country ID ${currentCountry}`,
+    },
+    ...countryOptions,
+  ]
 })
 
-const countries = [
-  { id: 1, name: 'United States' },
-  { id: 2, name: 'China' },
-  { id: 3, name: 'United Kingdom' },
-  { id: 4, name: 'Canada' },
-]
+async function loadUser() {
+  loadingUser.value = true
+  userError.value = ''
+  try {
+    const response = await searchSelfApi()
+    if (response?.code !== 1 ||!response.data ||typeof response.data !== 'object') {
+      throw new Error(response?.msg || 'Could not load your profile')
+    }
+    const data = response.data
+    user.value = {
+      id: data.id,
+      username: data.username ?? '',
+      email: data.email ?? '',
+      avatar: data.avatar ?? '',
+      bio: data.bio ?? '',
+      city: data.city ?? '',
+      country: data.country ?? null,
+    }
+  } catch (error) {
+    console.error('Loading profile failed:', error)
+    user.value = null
+    userError.value =error?.response?.data?.msg || error?.message ||'Could not load your profile'
+  } finally {
+    loadingUser.value = false
+  }
+}
 
+//save profile
 function saveProfile(changes) {
+  if (!user.value) return
   user.value = { ...user.value, ...changes }
-  ElMessage.success('Preview updated')
+  loginStore.userMe.username = changes.username
+  try {
+    const savedUser = JSON.parse(localStorage.getItem('loginUser') || 'null')
+    if (savedUser?.token) {
+      localStorage.setItem(
+        'loginUser',
+        JSON.stringify({ ...savedUser, username: changes.username }),
+      )
+    }
+  } catch (error) {
+    console.warn('Could not update the cached username:', error)
+  }
+  ElMessage.success('Profile updated.')
+}
+
+onMounted(loadUser)
+
+//update email
+function handleEmailUpdated(email) {
+  if (!user.value) return
+  user.value.email = email
+  try {
+    const savedUser = JSON.parse(localStorage.getItem('loginUser') || 'null')
+    if (savedUser?.token) {
+      localStorage.setItem(
+        'loginUser',
+        JSON.stringify({ ...savedUser, email }),
+      )
+    }
+  } catch (error) {
+    console.warn('Could not update the cached email:', error)
+  }
+  ElMessage.success('Email updated.')
 }
 </script>
 
@@ -54,11 +121,19 @@ function saveProfile(changes) {
     </div>
 
     <main class="page-content">
-      <div class="profile-layout">
+      <p v-if="loadingUser" class="profile-message" role="status">Loading your profile...</p>
+
+      <div v-else-if="userError" class="profile-message" role="alert">
+        <p>{{ userError }}</p>
+        <button type="button" @click="loadUser">Try again </button>
+      </div>
+
+      <div v-else-if="user" class="profile-layout">
         <UserProfileSidebar
           :user="user"
           :active-section="activeSection"
           @select="activeSection = $event"
+          @avatar-updated="user.avatar = $event"
         />
 
         <div class="panel-host">
@@ -69,24 +144,19 @@ function saveProfile(changes) {
                 :user="user"
                 :countries="countries"
                 @save="saveProfile"
+                @email-updated="handleEmailUpdated"
               />
 
-              <ChangeAvatarPanel
-                v-else-if="activeSection === 'avatar'"
-                :user="user"
-              />
-
-              <HistoryPanel
+              <HistoryPanel 
                 v-else-if="activeSection === 'history'"
               />
 
               <ChangePasswordPanel
                 v-else-if="activeSection === 'password'"
+                :user="user"
               />
-
-              <PreferencesPanel
-                v-else
-              />
+              
+              <PreferencesPanel v-else/>
             </KeepAlive>
           </Transition>
         </div>

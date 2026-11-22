@@ -89,8 +89,9 @@ public class UserController {
     @PutMapping("/email")
     public Result updateEmail(@RequestHeader(value = "token", required = false) String token, @RequestBody VerifyVerificationCodeRequestDTO request) {
         Integer userId = currentUserId(token);
-        boolean valid = emailChangeService.verifyEmailChange(userId, request);
-        if (!valid) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Incorrect verification code");
+        PendingEmailChangeService.EmailVerificationResult verification = emailChangeService.verifyEmailChange(userId, request);
+        if (!verification.valid())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Incorrect verification code. " + verification.attemptsRemaining() + " attempts left");
         return Result.success();
     }
 

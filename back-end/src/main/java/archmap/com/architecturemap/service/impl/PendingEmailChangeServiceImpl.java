@@ -97,7 +97,7 @@ public class PendingEmailChangeServiceImpl implements PendingEmailChangeService 
     public record EmailChangedEvent(String oldEmail) {}
     @Override
     @Transactional
-    public boolean verifyEmailChange(Integer userId, VerifyVerificationCodeRequestDTO req) {
+    public PendingEmailChangeService.EmailVerificationResult verifyEmailChange(Integer userId, VerifyVerificationCodeRequestDTO req) {
         if (req == null || req.getChallengeId() == null || req.getChallengeId().isBlank())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Missing challengeId");
 
@@ -113,7 +113,8 @@ public class PendingEmailChangeServiceImpl implements PendingEmailChangeService 
 
         if (!codeTool.matches("email-change", req.getChallengeId(), req.getCode(), row.getCodeMac())) {
             pendingMapper.incrementAttempts(req.getChallengeId());
-            return false;
+            int attemptsRemaining = Math.max(0, 5 - row.getAttempts() - 1);
+            return new PendingEmailChangeService.EmailVerificationResult(false, attemptsRemaining);
         }
 
         User current = userMapper.selectSelfById(userId);
@@ -133,7 +134,7 @@ public class PendingEmailChangeServiceImpl implements PendingEmailChangeService 
         }
         pendingMapper.deleteByChallengeId(req.getChallengeId());
         events.publishEvent(new EmailChangedEvent(row.getOldEmail()));
-        return true;
+        return new PendingEmailChangeService.EmailVerificationResult(true, 0);
     }
 
     @Override

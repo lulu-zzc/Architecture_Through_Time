@@ -33,7 +33,7 @@ public class GalleryServiceImpl implements GalleryService {
     @Autowired
     private AliyunOSSOperator aliyunOSSOperator;
 
-    private Integer pageSize=4; //4
+    private Integer pageSize=15; //15
     private String banPhoto="https://architecture-history-map-web.oss-us-west-1.aliyuncs.com/2026/07/c05c1014-5379-4c6c-b8ba-81d0ad4454eb.png";
 
     @Override

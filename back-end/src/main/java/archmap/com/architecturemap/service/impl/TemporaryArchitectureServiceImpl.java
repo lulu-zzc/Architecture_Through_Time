@@ -16,7 +16,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 
 @Service
 public class TemporaryArchitectureServiceImpl implements TemporaryArchitectureService {
@@ -24,7 +27,7 @@ public class TemporaryArchitectureServiceImpl implements TemporaryArchitectureSe
     private TemporaryArchitectureMapper temporaryArchitectureMapper;
     @Autowired
     private ArchitectureMapper architectureMapper;
-    private Integer pageSize=15; //15
+    private Integer pageSize=12; //15
 
     @Transactional(rollbackFor = {Exception.class})
     @Override
@@ -37,10 +40,31 @@ public class TemporaryArchitectureServiceImpl implements TemporaryArchitectureSe
     }
 
     @Override
+    @Transactional(readOnly = true)
     public TemporaryArchitectureSearchByUserVO searchByUser(Integer idUser, Integer page) {
         PageHelper.startPage(page, pageSize);
         List<TemporaryArchitecture> list=temporaryArchitectureMapper.searchByUser(idUser);
-        Page<TemporaryArchitecture> p=(Page<TemporaryArchitecture>) list;
-        return new TemporaryArchitectureSearchByUserVO(p.getPages(),p.getTotal(),p.getResult());
+        Page<TemporaryArchitecture> result = (Page<TemporaryArchitecture>) list;
+
+        List<Integer> approvedIds = list.stream()
+                .filter(item -> Integer.valueOf(1).equals(item.getState()))
+                .map(TemporaryArchitecture::getIdArch)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        if (!approvedIds.isEmpty()) {
+            List<Architecture> approved = architectureMapper.searchByIdsAndUploader(approvedIds, idUser);
+            Map<Integer, Architecture> architectureById = new HashMap<>();
+            for (Architecture architecture : approved)
+                architectureById.put(architecture.getId(), architecture);
+
+            for (TemporaryArchitecture item : list) {
+                if (Integer.valueOf(1).equals(item.getState()))
+                    item.setArchitecture(architectureById.get(item.getIdArch()));
+            }
+        }
+
+        return new TemporaryArchitectureSearchByUserVO(result.getPages(), result.getTotal(), result.getResult());
     }
 }

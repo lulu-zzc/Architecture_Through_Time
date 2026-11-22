@@ -83,7 +83,9 @@ watch(
                 >
                 ×</button>
                 <section class="smallArchCard__info">
-                    <h2 class="smallArchCard__title">{{ archResult.name }}</h2> 
+                    <h2 class="smallArchCard__title" :title="archResult.name">
+                        <span class="smallArchCard__titleText">{{ archResult.name }}</span>
+                    </h2>
                     <div class="smallArchCard__meta">
                         <!-- style -->
                         <div class="smallArchCard__row">
@@ -203,44 +205,51 @@ watch(
     }
 
     .smallArchCard__info {
-        display: flex;
-        flex-direction: column;
-        height: 74%;
-        margin-top: 8px;
-        margin-right: 3px;
+    display: flex;
+    flex-direction: column;
+    height: 78%;
+    margin-top: 4px;
+    margin-right: 3px;
     }
 
     .smallArchCard__title {
-        color:#2A2018;
-        font-size: 9px;
-        font-weight: 400;
-        margin-left: 6px;
+    width: calc(100% - 6px);
+    min-width: 0;
+    height: 22px;
+    flex: 0 0 22px;
+    margin: 0 0 0 6px;
+    display: flex;
+    align-items: center;
+    color: #2a2018;
+    font-weight: 400;
+    }
 
-        overflow: hidden;
-        line-height: 12px; 
-        text-overflow: ellipsis;
-        white-space: nowrap;
-
-        width: calc(100% -3px);
-        max-width: calc(100% -3px);
-        min-width: 0;
-        box-sizing: border-box;
-        flex-shrink: 0;
+    .smallArchCard__titleText {
+    width: 100%;
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    white-space: normal;
+    font-size: 10px;
+    line-height: 13px;
     }
 
     .smallArchCard__meta {
-        width: auto;
-        padding-bottom: 4px;
-        border-bottom: 0.8px solid #E0D8C8;
-        overflow: hidden;
-        padding-top: 5px;
+    width: auto;
+    padding-top: 1px;
+    padding-bottom: 7px;
+    border-bottom: 0.8px solid #e0d8c8;
+    overflow: hidden;
     }
 
     .smallArchCard__row {
-        display: flex;
-        align-items: center;
-        line-height: 1.08;
-        margin-bottom: 2px;
+    display: flex;
+    align-items: center;
+    line-height: 1.08;
+    margin-bottom: 1px;
     }
 
     .smallArchCard__row__text{

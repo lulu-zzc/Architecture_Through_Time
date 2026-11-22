@@ -64,7 +64,7 @@ const handleLogin = async () => {
 
         <div class="formColumn">
             <div class="formColumnTitle">PASSWORD</div>
-            <input type="password" placeholder="At least 8 character with letter and numbers" autocomplete="current-password" v-model="password">
+            <input type="password" placeholder="At least 12 characters with uppercase and lowercase letters" autocomplete="current-password" v-model="password">
             <div class="forgetPasswordText">Forgot password?</div>
         </div>
         

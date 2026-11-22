@@ -7,3 +7,35 @@ export const searchByIdsApi=(ids)=>{
 export const searchByIdApi=(id)=>{
     return request.get(`/user/search?id=${id}`);
 }
+
+export const searchSelfApi=()=>{
+    return request.get(`/user/me`);
+}
+
+export const updateAvatarApi=(avatar)=>{
+    return request.put(`/user/avatar`,avatar)
+}
+
+export const updateUserApi=(user)=>{
+    return request.put(`/user`, user)
+}
+
+export const requestEmailChangeApi = (payload) => {
+  return request.post('/user/email/change-request', payload, {suppressErrorToast: true,})
+}
+
+export const updateEmailApi = (payload) => {
+  return request.put('/user/email', payload, {suppressErrorToast: true,})
+}
+
+export const updatePasswordApi = (payload) => {
+  return request.put('/user/password', payload, {suppressErrorToast: true,})
+}
+
+export const requestPasswordChangeCodeApi = () => {
+  return request.post('/user/password/code/request', undefined, {suppressErrorToast: true,})
+}
+
+export const updatePasswordByEmailCodeApi = (payload) => {
+  return request.put('/user/password/code', payload, {suppressErrorToast: true,})
+}

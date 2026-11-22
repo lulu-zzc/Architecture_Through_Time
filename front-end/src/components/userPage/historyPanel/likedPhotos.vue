@@ -1,13 +1,9 @@
 <script setup>
 import { computed, nextTick, onActivated, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import {
-  dislikeImageApi,
-  getMyLikedImagesPageApi,
-  deleteAllApi
-} from '@/api/likedImage'
+import {dislikeImageApi,getMyLikedImagesPageApi,deleteAllApi} from '@/api/likedImage'
 
-const pageSize = 6
+const pageSize = 12
 
 const backendPhotos = ref([])
 const currentPage = ref(1)
@@ -58,10 +54,7 @@ async function loadPage(page = 1) {
 
     if (requestId !== latestRequest) return false
 
-    if (
-      response?.code !== 1 ||
-      !Array.isArray(response.data?.galleries)
-    ) {
+    if ( response?.code !== 1 || !Array.isArray(response.data?.galleries)) {
       throw new Error(response?.msg || 'Could not load liked photos')
     }
 
@@ -87,18 +80,12 @@ async function loadPage(page = 1) {
         id: Number(photo.id),
         archName: photo.archName || 'Unknown building'
       }))
-
     currentPage.value = requestedPage
     return true
   } catch (error) {
     if (requestId !== latestRequest) return false
-
     console.error('Loading liked photos failed:', error)
-    loadError.value =
-      error?.response?.data?.msg ||
-      error?.message ||
-      'Could not load liked photos'
-
+    loadError.value = error?.response?.data?.msg ||error?.message ||'Could not load liked photos'
     backendPhotos.value = []
     return false
   } finally {
@@ -190,20 +177,20 @@ async function confirmAction() {
 
 <template>
   <section class="liked-photos" :aria-busy="loading">
-    <p class="description">
+    <p v-if="loading || (!loadError && totalImages > 0)" class="description" >
       Your liked photos ({{ totalImages }} items)
     </p>
 
-    <div class="photo-grid-area">
-      <p v-if="loadError" class="load-error">
+    <div class="photo-grid-area" :class="{ 'photo-grid-area--empty': !loading && !loadError && totalImages === 0 }">
+      <p v-if="loadError" class="load-error" role="alert">
         {{ loadError }}
-        <button type="button" @click="loadPage(currentPage, true)">
+        <button type="button" @click="loadPage(currentPage)">
           Retry
         </button>
       </p>
 
       <p
-        v-if="loading && backendPhotos.length === 0"
+        v-else-if="loading && backendPhotos.length === 0"
         class="empty-state"
       >
         Loading liked photos...
@@ -249,7 +236,10 @@ async function confirmAction() {
                 {{ photo.archName }}
               </span>
 
-              <time class="liked-time" :datetime="photo.likeTime || undefined">
+              <time
+                class="liked-time"
+                :datetime="photo.likeTime || undefined"
+              >
                 Liked · {{ formatDate(photo.likeTime) }}
               </time>
             </div>
@@ -257,12 +247,39 @@ async function confirmAction() {
         </article>
       </div>
 
-      <p v-else-if="!loadError" class="empty-state">
-        No liked photos yet.
+      <div v-else-if="totalImages === 0" class="liked-empty">
+        <div class="liked-empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67
+                 l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78
+                 L12 21l8.84-8.61a5.5 5.5 0 0 0 0-7.78Z"
+            />
+          </svg>
+        </div>
+
+        <h3>No liked photos yet</h3>
+
+        <div class="liked-empty-copy">
+          Tap the heart on the gallery photo<br />
+          to keep it here
+        </div>
+
+        <RouterLink to="/home" class="liked-empty-link">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5Z" />
+            <path d="M9 3v15.5M15 5.5V21" />
+          </svg>
+          Explore the map
+        </RouterLink>
+      </div>
+
+      <p v-else class="empty-state">
+        No liked photos to show on this page.
       </p>
     </div>
 
-    <div class="pagination">
+    <div v-if="totalImages > 0 && !loadError" class="pagination">
       <button
         type="button"
         aria-label="Previous page"
@@ -284,7 +301,7 @@ async function confirmAction() {
       </button>
     </div>
 
-    <div class="footer">
+    <div v-if="totalImages > 0 && !loadError" class="footer">
       <button
         type="button"
         :disabled="totalImages === 0 || loading || confirming"
@@ -367,6 +384,91 @@ async function confirmAction() {
   flex: 1;
   overflow-y: auto;
   scrollbar-color: #c8bba8 transparent;
+}
+
+.photo-grid-area--empty {
+  display: grid;
+  place-items: center;
+}
+
+.liked-empty {
+  box-sizing: border-box;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 18px 12px 32px;
+  text-align: center;
+}
+
+.liked-empty-icon {
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  border: 2px solid #e1d5bc;
+  border-radius: 50%;
+  background: #f3eddf;
+  color: #b8922a;
+}
+
+.liked-empty-icon svg {
+  width: 50px;
+  height: 50px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  margin-top: 6px;
+}
+
+.liked-empty h3 {
+  margin: 15px 0 10px;
+  color: #302b25;
+  font-size: 22px;
+  font-weight: 700;
+}
+
+.liked-empty-copy {
+  color: #7a6a54;
+  font-size: 14px;
+  line-height: 1.3;
+}
+
+.liked-empty-link {
+  min-height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 28px;
+  padding: 0 30px;
+  border-radius: 18px;
+  background: #b89217;
+  color: white;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.liked-empty-link:hover {
+  background: #a78312;
+}
+
+.liked-empty-link:focus-visible {
+  outline: 3px solid #6f5210;
+  outline-offset: 3px;
+}
+
+.liked-empty-link svg {
+  width: 27px;
+  height: 27px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
 .photo-grid {

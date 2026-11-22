@@ -44,4 +44,14 @@
         order by arch.id desc
     </select>
 
+    <select id="searchByIdsAndUploader" resultType="archmap.com.architecturemap.pojo.Architecture">
+        select arch.id, arch.name, arch.style,
+        detail.location, detail.construction_period, detail.main_image
+        from architecture arch
+        join detail on detail.id_arch = arch.id
+        where detail.uploader_id = #{uploaderId}
+        and arch.id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
 </mapper>

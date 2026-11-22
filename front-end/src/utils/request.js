@@ -60,12 +60,14 @@ request.interceptors.response.use(
             localStorage.removeItem('loginUser');
             localStorage.removeItem('token');
             router.push('/login');
-        } else if (status === 401) {
-            ElMessage.error(error.response?.data?.msg ||'This request could not be completed');
-        } else if (status) {
-            ElMessage.error( error.response?.data?.msg || 'API access error')
-        } else {
-            ElMessage.error('Failed to connect to the server. Please dont be mad~')
+        } else if (!error.config?.suppressErrorToast) {
+            if (status === 401) {
+                ElMessage.error(error.response?.data?.msg || 'This request could not be completed');
+            } else if (status) {
+                ElMessage.error(error.response?.data?.msg || 'API access error');
+            } else {
+                ElMessage.error('Failed to connect to the server. Please dont be mad~');
+            }
         }
 
         return Promise.reject(error)
