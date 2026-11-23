@@ -1,9 +1,9 @@
 <script setup>
 import { computed, onActivated, onMounted, ref } from 'vue'
-import BigArchCard from '@/components/basicArchCard/bigArchCard.vue'
-import TemporaryArchCard from '@/components/basicArchCard/temporaryBigArchCard.vue'
+import TemporaryArchCard from '@/components/userPage/historyPanel/temporaryBigArchCard.vue'
 import { searchTemporaryArchByUserApi } from '@/api/temporaryArchitecture'
 import { usedetailedArchInfoListStore } from '@/stores/detailedArchInfoListStore'
+import { useRouter } from 'vue-router'
 
 const styleStore = usedetailedArchInfoListStore()
 
@@ -14,6 +14,12 @@ const currentPage = ref(1)
 const loading = ref(true)
 const loadError = ref('')
 const cardArea = ref(null)
+
+const router = useRouter()
+
+function goToSubmitPage() {
+  router.push({ name: 'addArchitecturePage' })
+}
 
 let latestRequest = 0
 let hasActivated = false
@@ -198,15 +204,7 @@ onActivated(() => {
           class="building-slot"
         >
           <div class="card-shell">
-            <TemporaryArchCard
-              v-if="canShowBigArchCard(building)"
-              :idArch="Number(building.idArch)"
-            />
-
-            <TemporaryArchCard
-              v-else
-              :temporaryArch="building"
-            />
+            <TemporaryArchCard :temporary-arch="building"/>
 
             <span
               class="status-badge"
@@ -214,16 +212,6 @@ onActivated(() => {
             >
               {{ statusInfo(building.state).label }}
             </span>
-
-            <button
-              type="button"
-              class="delete-building"
-              aria-label="Building deletion unavailable"
-              title="Building deletion is not available yet"
-              disabled
-            >
-              <el-icon><Delete /></el-icon>
-            </button>
           </div>
 
           <time
@@ -255,7 +243,7 @@ onActivated(() => {
         <button
           type="button"
           class="buildings-empty-button"
-          disabled
+          @click="goToSubmitPage"
         >
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M3 5.5 9 3l6 2.5L21 3v15.5L15 21l-6-2.5L3 21V5.5Z" />
@@ -277,8 +265,7 @@ onActivated(() => {
       <button
         type="button"
         class="submit-button"
-        title="Building submission is not connected yet"
-        disabled
+        @click="goToSubmitPage"
       >
         <span class="plus-circle" aria-hidden="true">
           <el-icon><CirclePlus /></el-icon>
@@ -402,7 +389,7 @@ onActivated(() => {
   font-size: 14px;
   font-weight: 700;
   opacity: 1;
-  cursor: default;
+  cursor: pointer;
 }
 
 .buildings-empty-button svg {
@@ -419,7 +406,7 @@ onActivated(() => {
   display: grid;
   grid-template-columns: repeat(3, 235px);
   justify-content: space-between;
-  column-gap: 8px;
+  column-gap: 4px;
   row-gap: 23px;
   padding: 14px 0px 8px 8px;
 }
@@ -433,10 +420,6 @@ onActivated(() => {
   position: relative;
   width: 235px;
   min-height: 126px;
-}
-
-.card-shell :deep(.bigArchCard) {
-  zoom: 0.93;
 }
 
 .status-badge {
@@ -466,31 +449,10 @@ onActivated(() => {
   color: #c2382b;
 }
 
-.delete-building {
-  position: absolute;
-  z-index: 3;
-  top: 9px;
-  right: 7px;
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  border: 0;
-  background:transparent;
-  color: #2b2620;
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.delete-building:hover {
-  color: #c2382b;
-}
-
 .submitted-time {
   display: block;
   overflow: hidden;
-  margin-top: 0px;
+  margin-top: 4px;
   color: #c3b4a2;
   font-size: 11px;
   text-align: right;

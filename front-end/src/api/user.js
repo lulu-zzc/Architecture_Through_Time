@@ -39,3 +39,7 @@ export const requestPasswordChangeCodeApi = () => {
 export const updatePasswordByEmailCodeApi = (payload) => {
   return request.put('/user/password/code', payload, {suppressErrorToast: true,})
 }
+
+export const deleteUserApi = () => {
+  return request.delete('/user', {suppressErrorToast: true,})
+}

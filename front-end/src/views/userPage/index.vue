@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore'
 
@@ -15,8 +15,9 @@ import { searchSelfApi } from '@/api/user'
 import { countryOptions } from '@/constants/country'
 
 const router = useRouter()
+const route = useRoute()
 const loginStore = useLogInAndSignUpStore()
-const activeSection = ref('profile')
+const activeSection = ref(route.query.section === 'history' ? 'history' : 'profile')
 
 const user = ref(null)
 const loadingUser = ref(true)
@@ -236,11 +237,8 @@ function handleEmailUpdated(email) {
 
 .panel-host :deep(.editor-card),
 .panel-host :deep(.section-panel) {
-  box-sizing: border-box;
   width: 100%;
   height: 620px;
-  min-height: 620px;
-  max-height: 620px;
 }
 
 .panel-host :deep(.section-panel) {
@@ -248,17 +246,6 @@ function handleEmailUpdated(email) {
   border: 1.5px solid #e4d8c5;
   border-radius: 22px;
   background: #fffdf9;
-}
-
-.panel-host :deep(.section-panel h2) {
-  color: #2b2620;
-  font-size: 20px;
-}
-
-.panel-host :deep(.section-panel p) {
-  margin-top: 4px;
-  color: #7a6a54;
-  font-size: 13px;
 }
 
 .panel-host :deep(.empty-state) {
@@ -305,10 +292,6 @@ function handleEmailUpdated(email) {
   .profile-layout {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
-  }
-
-  .panel-host :deep(.section-panel) {
-    min-height: 300px;
   }
 }
 

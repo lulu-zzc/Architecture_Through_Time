@@ -14,7 +14,10 @@ public class TemporaryArchitecture {
     private Integer id;
     private Integer idUser;
     private String name;
-    private String location;
+    private String city;
+    private Integer country;
+    private Integer time;
+    private Integer style;
     private String image;
     private String comment;
     private LocalDateTime createTime;

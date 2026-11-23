@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
 import SavedBuildings from './savedBuildings.vue'
 import LikedPhotos from './likedPhotos.vue'
@@ -23,7 +24,8 @@ const components = {
   buildings: MyBuildings,
 }
 
-const activeTab = ref('saved')
+const route = useRoute()
+const activeTab = ref(route.query.tab === 'buildings' ? 'buildings' : 'saved')
 const activeComponent = computed(() => components[activeTab.value])
 
 function selectTab(id) {

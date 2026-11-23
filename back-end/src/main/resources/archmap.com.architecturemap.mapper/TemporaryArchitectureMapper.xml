@@ -5,14 +5,16 @@
 <mapper namespace="archmap.com.architecturemap.mapper.TemporaryArchitectureMapper">
     <insert id="insert">
         insert into temporaryArchitecture
-        (id_user, name, location, create_time
-        <if test="image!=null">,image</if>
+        (id_user, name, city, country, image, create_time
+        <if test="time!=null">,time</if>
+        <if test="style!=null">,style</if>
         <if test="comment!=null">,comment</if>
         )
         values
-        (#{idUser}, #{name},#{location},#{createTime}
-        <if test="image!=null">, #{image}</if>
-        <if test="comment!=null">,#{comment}</if>
+        (#{idUser}, #{name}, #{city}, #{country}, #{image}, #{createTime}
+        <if test="time!=null">, #{time}</if>
+        <if test="style!=null">, #{style}</if>
+        <if test="comment!=null">, #{comment}</if>
         )
     </insert>
 
@@ -20,7 +22,10 @@
         <id column="id" property="id"/>
         <result column="id_user" property="idUser"/>
         <result column="name" property="name"/>
-        <result column="location" property="location"/>
+        <result column="city" property="city"/>
+        <result column="country" property="country"/>
+        <result column="time" property="time"/>
+        <result column="style" property="style"/>
         <result column="image" property="image"/>
         <result column="comment" property="comment"/>
         <result column="create_time" property="createTime"/>
@@ -29,7 +34,7 @@
     </resultMap>
 
     <select id="searchByUser" resultMap="resSearchByUser">
-        select id, id_arch, id_user, name, location, image, comment, create_time, state
+        select id, id_user, name, city, country, time, style, image, comment, create_time, state, id_arch
         from temporaryArchitecture
         where id_user = #{idUser}
         order by create_time desc, id desc

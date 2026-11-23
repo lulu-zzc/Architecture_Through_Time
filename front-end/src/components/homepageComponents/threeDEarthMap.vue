@@ -319,6 +319,8 @@
     import { Line2 } from 'three/addons/lines/Line2.js'
     import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
     import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
+    import { storeToRefs } from 'pinia'
+    import { useMapRingPreferenceStore } from '@/stores/mapRingPreferenceStore'
 
     // Bind the existing controls' state in the parent; DOM positions are not guessed.
     const props = defineProps({
@@ -341,12 +343,15 @@
     const markerLayerRef = ref(null)
     const loadStatusRef = ref(null)
     const selectedCardBuildings = ref([])
-    const showRings = ref(true)
+    const ringPreference = useMapRingPreferenceStore()
+    const { showRings } = storeToRefs(ringPreference)
+
     let applyRingVisibility = () => {}
+    watch(showRings,() => applyRingVisibility(), { flush: 'sync' },)
     function toggleRings() {
-      showRings.value = !showRings.value
-      applyRingVisibility()
+      ringPreference.toggleRings()
     }
+    
     // Bridge from the template to the scene state created inside onMounted.
     let closeCardHandler = () => {}
     function handleSmallCardClose(id) {

@@ -12,8 +12,10 @@ import archmap.com.architecturemap.vo.TemporaryArchitectureSearchByUserVO;
 import com.github.pagehelper.Page;
 import com.github.pagehelper.PageHelper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -29,12 +31,31 @@ public class TemporaryArchitectureServiceImpl implements TemporaryArchitectureSe
     private ArchitectureMapper architectureMapper;
     private Integer pageSize=12; //15
 
+    private String requiredText(String value, String field, int maxLength) {
+        String text = value == null ? "" : value.trim();
+        if (text.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, field + " is required");
+        if (text.length() > maxLength) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, field + " is too long");
+        return text;
+    }
+
     @Transactional(rollbackFor = {Exception.class})
     @Override
     public InsertArchStatus insert(TemporaryArchitecture temporaryArchitecture) {
+        if (temporaryArchitecture == null) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Submission data is required");
+        String name = requiredText(temporaryArchitecture.getName(), "Building name", 150);
+        String city = requiredText(temporaryArchitecture.getCity(), "City", 100);
+        String image = requiredText(temporaryArchitecture.getImage(), "Photo", 400);
+        if (temporaryArchitecture.getCountry() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Country is required");
+
         if(architectureMapper.haveArchitecture(temporaryArchitecture.getName())!=null) return InsertArchStatus.EXISTS;
         if(temporaryArchitectureMapper.haveArchitecture(temporaryArchitecture.getName())!=null) return InsertArchStatus.PENDING;
+        temporaryArchitecture.setName(name);
+        temporaryArchitecture.setCity(city);
+        temporaryArchitecture.setImage(image);
         temporaryArchitecture.setCreateTime(LocalDateTime.now());
+        temporaryArchitecture.setState(0);
+        temporaryArchitecture.setIdArch(null);
         temporaryArchitectureMapper.insert(temporaryArchitecture);
         return InsertArchStatus.SUCCESS;
     }
