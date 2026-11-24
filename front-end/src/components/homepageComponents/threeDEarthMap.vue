@@ -102,6 +102,60 @@
       box-shadow: inset 0 0 0 1px currentColor;
     }
 
+    .globe-actions {
+      position: absolute;
+      z-index: 4;
+      right: 18px;
+      bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .globe-actions .ring-toggle {
+      position: static;
+      min-height: 28px;
+      padding: 6px 10px;
+      cursor: pointer;
+      margin-right: 6px;
+    }
+
+    .submit-building {
+      display: inline-flex;
+      min-height: 28px;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      border: 1px solid #a78322;
+      border-radius: 999px;
+      background: #b8922a;
+      color: #fff;
+      font: 10px/1 Georgia, 'Times New Roman', serif;
+      cursor: pointer;
+      opacity: 0.95;
+      transition: opacity 160ms ease, background-color 160ms ease;
+    }
+
+    .submit-building:hover,
+    .submit-building:focus-visible {
+      background: #a78322;
+      opacity: 1;
+    }
+
+    .submit-building:focus-visible {
+      outline: 2px solid rgb(169 149 120 / 68%);
+      outline-offset: 2px;
+    }
+
+    @media (max-width: 820px) {
+      .globe-actions {
+        right: 10px;
+        bottom: 10px;
+      }
+    }
+
     /* Wide, soft floor shadow beneath the globe. */
     .globe-stage::before {
       content: '';
@@ -274,17 +328,29 @@
       <div ref="markerLayerRef" class="marker-layer" aria-label="Architecture location buttons"></div>
       <div ref="loadStatusRef" class="load-status" aria-live="polite">Loading geographic archive…</div>
     </div>
-    <button
-      class="ring-toggle"
-      type="button"
-      :aria-pressed="showRings"
-      :aria-label="showRings ? 'Hide orbit rings' : 'Show orbit rings'"
-      :title="showRings ? 'Hide orbit rings' : 'Show orbit rings'"
-      @click="toggleRings"
-    >
-      <span class="ring-toggle__indicator" aria-hidden="true"></span>
-      <span>Rings {{ showRings ? 'on' : 'off' }}</span>
-    </button>
+    <div class="globe-actions">
+      <button
+        class="ring-toggle"
+        type="button"
+        :aria-pressed="showRings"
+        :aria-label="showRings ? 'Hide orbit rings' : 'Show orbit rings'"
+        :title="showRings ? 'Hide orbit rings' : 'Show orbit rings'"
+        @click="toggleRings"
+      >
+        <span class="ring-toggle__indicator" aria-hidden="true"></span>
+        <span>Rings {{ showRings ? 'on' : 'off' }}</span>
+      </button>
+      
+      <button
+        class="submit-building"
+        type="button"
+        @click="goToSubmitBuilding"
+      >
+        <span aria-hidden="true">＋</span>
+        Submit Building
+      </button>
+    </div>
+    
     <!-- Vue renders the existing card outside the clipped canvas container. -->
     <Teleport to="body">
       <div
@@ -321,6 +387,21 @@
     import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
     import { storeToRefs } from 'pinia'
     import { useMapRingPreferenceStore } from '@/stores/mapRingPreferenceStore'
+
+    import { useRouter } from 'vue-router'
+    import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore'
+    import { ElMessage } from 'element-plus'
+
+    const router = useRouter()
+    const logInAndSignUpStore = useLogInAndSignUpStore()
+
+    function goToSubmitBuilding() {
+      if (logInAndSignUpStore.accountState !==logInAndSignUpStore.ACCOUNT_STATE.HAVE_ACCOUNT) {
+        ElMessage.warning('Please log in to submit a building.')
+        return
+      }
+      router.push({ name: 'addArchitecturePage' })
+    }
 
     // Bind the existing controls' state in the parent; DOM positions are not guessed.
     const props = defineProps({

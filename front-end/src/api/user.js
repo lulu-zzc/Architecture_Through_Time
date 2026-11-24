@@ -43,3 +43,11 @@ export const updatePasswordByEmailCodeApi = (payload) => {
 export const deleteUserApi = () => {
   return request.delete('/user', {suppressErrorToast: true,})
 }
+
+export const requestSignupApi = (payload) => {
+  return request.post('/user/signup', payload, {suppressErrorToast: true,})
+}
+
+export const verifySignupApi = (payload) => {
+  return request.post('/user/signup/verify', payload, {suppressErrorToast: true,})
+}

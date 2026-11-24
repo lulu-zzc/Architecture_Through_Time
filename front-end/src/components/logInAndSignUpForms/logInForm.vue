@@ -1,271 +1,674 @@
 <script setup>
-import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore';
-import { ref } from 'vue'
-import { loginApi } from '@/api/login'
-import router from '@/router'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import {loginApi, requestEmailLoginCodeApi, verifyEmailLoginCodeApi,} from '@/api/login'
+import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore'
+import router from '@/router'
 
-const logInAndSignUpStore=useLogInAndSignUpStore();
+const logInAndSignUpStore = useLogInAndSignUpStore()
+
+const mode = ref('password')
 const email = ref('')
 const password = ref('')
 const loading = ref(false)
 
-const handleLogin = async () => {
-    if (!email.value || !password.value) {
-        ElMessage.warning('Please enter your email and password')
-        return
-    }
-    loading.value = true
-    try {
-        const result = await loginApi({
-            email: email.value,
-            password: password.value
-        });
-        if (result.code) {
-            const userInfo = result.data;
-            logInAndSignUpStore.logInSuccess(userInfo);
+const codeDigits = ref(Array(8).fill(''))
+const codeInputs = []
+const codeMessage = ref('')
+const codeError = ref(false)
+const requestingCode = ref(false)
+const verifyingCode = ref(false)
+const challengeId = ref('')
+const requestedEmail = ref('')
+const resendAt = ref(0)
+const expiresAt = ref(0)
+const now = ref(Date.now())
 
-            console.log('Login successful');
-            ElMessage.success('Login successful');
-            
-            router.push('/home');
-        } else {
-            ElMessage.error(result.msg || 'Email or password is incorrect')
-        }
-    } catch (error) {
-        console.error('login failed:', error);
-        resultArchList.value = [];
-        if (error.response?.status === 401) {
-            ElMessage.error('Email or password is incorrect')
-        } else {
-            ElMessage.error('Login failed. Please try again later.')
-        }
-    } finally {
-        loading.value = false
+let clockTimer
+
+const resendRemaining = computed(() =>
+  Math.max(0, Math.ceil((resendAt.value - now.value) / 1000))
+)
+
+const codeExpired = computed(() =>
+  Boolean(challengeId.value && expiresAt.value && now.value >= expiresAt.value)
+)
+
+const resendTime = computed(() => {
+  const minutes = Math.floor(resendRemaining.value / 60)
+  const seconds = String(resendRemaining.value % 60).padStart(2, '0')
+  return `${minutes}:${seconds}`
+})
+
+onMounted(() => {
+  clockTimer = window.setInterval(() => {
+    now.value = Date.now()
+  }, 1000)
+})
+
+onBeforeUnmount(() => {
+  window.clearInterval(clockTimer)
+})
+
+function resetChallenge() {
+  challengeId.value = ''
+  requestedEmail.value = ''
+  resendAt.value = 0
+  expiresAt.value = 0
+  codeDigits.value = Array(8).fill('')
+  codeMessage.value = ''
+  codeError.value = false
+}
+
+watch(email, value => {
+  if (
+    requestedEmail.value &&
+    value.trim().toLowerCase() !== requestedEmail.value
+  ) {
+    resetChallenge()
+  }
+})
+
+function switchMode(nextMode) {
+  mode.value = nextMode
+  codeMessage.value = ''
+  codeError.value = false
+}
+
+function setCodeInput(element, index) {
+  codeInputs[index] = element
+}
+
+function onCodeInput(event, index) {
+  const digit = event.target.value.replace(/\D/g, '').slice(-1)
+  codeDigits.value[index] = digit
+  event.target.value = digit
+  codeMessage.value = ''
+  codeError.value = false
+
+  if (digit && index < 7) {
+    codeInputs[index + 1]?.focus()
+  }
+}
+
+function onCodeKeydown(event, index) {
+  if (event.key === 'Backspace' && !codeDigits.value[index] && index > 0) {
+    codeInputs[index - 1]?.focus()
+  }
+
+  if (event.key === 'ArrowLeft' && index > 0) {
+    event.preventDefault()
+    codeInputs[index - 1]?.focus()
+  }
+
+  if (event.key === 'ArrowRight' && index < 7) {
+    event.preventDefault()
+    codeInputs[index + 1]?.focus()
+  }
+}
+
+function onCodePaste(event, startIndex) {
+  const digits = event.clipboardData?.getData('text').replace(/\D/g, '').slice(0, 8 - startIndex)
+  if (!digits) return
+
+  event.preventDefault()
+  codeMessage.value = ''
+  codeError.value = false
+
+  for (let offset = 0; offset < digits.length; offset += 1) {
+    codeDigits.value[startIndex + offset] = digits[offset]
+  }
+
+  codeInputs[Math.min(startIndex + digits.length, 7)]?.focus()
+}
+
+function getRequestError(error, fallback) {
+  return (error?.response?.data?.msg ||error?.response?.data?.detail ||error?.message ||fallback)
+}
+
+async function sendVerificationCode() {
+  if (requestingCode.value ||verifyingCode.value ||resendRemaining.value > 0) {
+    return
+  }
+
+  const currentEmail = email.value.trim().toLowerCase()
+  codeMessage.value = ''
+  codeError.value = false
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(currentEmail)) {
+    codeError.value = true
+    codeMessage.value = 'Please enter a valid email address.'
+    return
+  }
+
+  requestingCode.value = true
+
+  try {
+    const response = await requestEmailLoginCodeApi(currentEmail)
+    if (response?.code !== 1 || !response.data?.challengeId) {
+      throw new Error(response?.msg || 'Could not request a verification code.')
     }
+
+    if (email.value.trim().toLowerCase() !== currentEmail) return
+
+    const sentAt = Date.now()
+    challengeId.value = response.data.challengeId
+    requestedEmail.value = currentEmail
+    expiresAt.value = sentAt + Number(response.data.expiresInSeconds ?? 600) * 1000
+    resendAt.value = sentAt + Number(response.data.resendAfterSeconds ?? 60) * 1000
+    now.value = sentAt
+    codeDigits.value = Array(8).fill('')
+
+    codeMessage.value ='If this email belongs to an account, a verification code has been sent.'
+    await nextTick()
+    codeInputs[0]?.focus()
+  } catch (error) {
+    codeError.value = true
+    codeMessage.value = getRequestError(error, 'Could not request a verification code.',)
+  } finally {
+    requestingCode.value = false
+  }
+}
+
+async function verifyEmailCode() {
+  if (requestingCode.value || verifyingCode.value) return
+  codeMessage.value = ''
+  codeError.value = false
+
+  if (!challengeId.value || codeExpired.value) {
+    codeError.value = true
+    codeMessage.value = 'This code has expired. Please request a new code.'
+    return
+  }
+
+  const code = codeDigits.value.join('')
+  if (!/^\d{8}$/.test(code)) {
+    codeError.value = true
+    codeMessage.value = 'Please enter the 8-digit verification code.'
+    return
+  }
+
+  verifyingCode.value = true
+
+  try {
+    const response = await verifyEmailLoginCodeApi(challengeId.value,code,)
+
+    if (response?.code !== 1 || !response.data?.token) {
+      throw new Error(response?.msg || 'Invalid or expired verification code.')
+    }
+
+    logInAndSignUpStore.logInSuccess(response.data)
+    ElMessage.success('Login successful')
+    await router.push('/home')
+  } catch (error) {
+    codeError.value = true
+    codeMessage.value = getRequestError(error,'Invalid or expired verification code.',)
+  } finally {
+    verifyingCode.value = false
+  }
+}
+
+async function handleLogin() {
+  if (!email.value || !password.value) {
+    ElMessage.warning('Please enter your email and password')
+    return
+  }
+
+  loading.value = true
+
+  try {
+    const result = await loginApi({
+      email: email.value,
+      password: password.value,
+    })
+
+    if (result.code === 1) {
+      logInAndSignUpStore.logInSuccess(result.data)
+      ElMessage.success('Login successful')
+      router.push('/home')
+    } else {
+      ElMessage.error(result.msg || 'Email or password is incorrect')
+    }
+  } catch (error) {
+    console.error('Login failed:', error)
+
+    if (error?.response?.status === 401) {
+      ElMessage.error('Email or password is incorrect')
+    } else {
+      ElMessage.error('Login failed. Please try again later.')
+    }
+  } finally {
+    loading.value = false
+  }
 }
 </script>
 
 <template>
-    <div class="form">
-        <div class="formLogo">
-            <img src="@/assets/websiteLogo.png" title="architecture through time logo">
+  <div class="form">
+    <div class="formLogo">
+      <img
+        src="@/assets/websiteLogo.png"
+        alt="Architecture Through Time"
+      >
+    </div>
+
+    <div class="formTitle">
+      <div>Welcome</div>
+      <div>Sign in to your account to continue exploring</div>
+    </div>
+
+    <div class="formColumn">
+      <label class="formColumnTitle" for="login-email">
+        EMAIL ADDRESS
+      </label>
+      <input
+        id="login-email"
+        v-model.trim="email"
+        type="email"
+        placeholder="you@example.com"
+        autocomplete="email"
+      >
+    </div>
+
+    <template v-if="mode === 'password'">
+      <div class="formColumn">
+        <label class="formColumnTitle" for="login-password">
+          PASSWORD
+        </label>
+        <input
+          id="login-password"
+          v-model="password"
+          type="password"
+          placeholder="At least 12 characters with uppercase and lowercase letters"
+          autocomplete="current-password"
+          @keyup.enter="handleLogin"
+        >
+        <button type="button" class="forgetPasswordText" @click="switchMode('code')">
+          Forgot password?
+        </button>
+      </div>
+
+      <button
+        type="button"
+        class="signUpFormButton createAccount"
+        :disabled="loading"
+        @click="handleLogin"
+      >
+        {{ loading ? 'Logging in...' : 'Log In' }}
+      </button>
+
+      <div class="split">
+        <span class="splitLine"></span>
+        <span class="formText">or continue with</span>
+        <span class="splitLine"></span>
+      </div>
+
+      <button
+        type="button"
+        class="signUpFormButton secondaryButton"
+        @click="switchMode('code')"
+      >
+        Continue with Verification Code
+      </button>
+    </template>
+
+    <template v-else>
+        <div class="formColumn codeColumn">
+            <label class="formColumnTitle" for="verification-digit-1">VERIFICATION CODE</label>
+
+            <div class="verificationInputs">
+            <input
+                v-for="number in 8"
+                :id="`verification-digit-${number}`"
+                :key="number"
+                :ref="element => setCodeInput(element, number - 1)"
+                :value="codeDigits[number - 1]"
+                :aria-label="`Verification code digit ${number}`"
+                type="text"
+                inputmode="numeric"
+                pattern="[0-9]*"
+                maxlength="1"
+                :autocomplete="number === 1 ? 'one-time-code' : 'off'"
+                :disabled="verifyingCode"
+                @input="onCodeInput($event, number - 1)"
+                @keydown="onCodeKeydown($event, number - 1)"
+                @paste="onCodePaste($event, number - 1)"
+            >
+            </div>
         </div>
 
-        <div class="formTitle">
-            <div>Welcome</div>
-            <div>Log in to your account to continue exploring</div>
-        </div>
-
-        <div class="formColumn">
-            <div class="formColumnTitle">EMAIL ADDRESS</div>
-            <input type="text" placeholder="you@example.com" v-model.trim="email" autocomplete="email">
-        </div>
-
-        <div class="formColumn">
-            <div class="formColumnTitle">PASSWORD</div>
-            <input type="password" placeholder="At least 12 characters with uppercase and lowercase letters" autocomplete="current-password" v-model="password">
-            <div class="forgetPasswordText">Forgot password?</div>
-        </div>
-        
-        <button class="signUpFormButton createAccount" :disabled="loading"@click="handleLogin">
-            {{ loading ? 'Logging in...' : 'Log In' }}
+        <button
+            type="button"
+            class="signUpFormButton createAccount codeSendButton"
+            :disabled="requestingCode || verifyingCode"
+            @click="challengeId && !codeExpired? verifyEmailCode(): sendVerificationCode()"
+        >
+            {{requestingCode? 'Sending...': verifyingCode ? 'Verifying...': challengeId && !codeExpired ? 'Verify & Sign In': 'Send verification code'}}
         </button>
 
-        <div class="split"> 
-            <span class="splitLine"></span> 
+        <p
+            v-if="codeMessage"
+            class="codeMessage"
+            :class="{ 'codeMessage--error': codeError }"
+            :role="codeError ? 'alert' : 'status'"
+        >
+            {{ codeMessage }}
+        </p>
+
+        <div v-if="challengeId" class="resendRow">
+            <span v-if="resendRemaining > 0">
+            Resend code in {{ resendTime }}
+            </span>
+            <button
+            v-else
+            type="button"
+            class="resendButton"
+            :disabled="requestingCode || verifyingCode"
+            @click="sendVerificationCode"
+            >
+            Resend code
+            </button>
+        </div>
+
+        <div class="split">
+            <span class="splitLine"></span>
             <span class="formText">or continue with</span>
             <span class="splitLine"></span>
         </div>
 
-        <button class="signUpFormButton continueWithGoogle">Continue with Google</button>
+        <button
+            type="button"
+            class="signUpFormButton secondaryButton"
+            @click="switchMode('password')"
+        >
+            Continue with Password
+        </button>
+    </template>
 
-        <div class="afterButtonText formText ">
-            Don't have an account? 
-            <button @click="logInAndSignUpStore.signUp()"><a href="#">Create account</a></button>
-        </div>
+    <div class="afterButtonText formText">
+      Don't have an account?
+      <button
+        type="button"
+        class="createAccountLink"
+        @click="logInAndSignUpStore.signUp()"
+      >
+        Create account
+      </button>
     </div>
+  </div>
 </template>
 
 <style scoped>
-    .form{
-        margin-left:200px;
-        margin-top:130px;
-        width: 440px;
-        height: 636px;
-        background-color: #FFFDF8;
-        border:1px solid #E0D5C3;
-        border-radius:20px;
+.form {
+  box-sizing: border-box;
+  display: flex;
+  width: 440px;
+  height: 636px;
+  flex-direction: column;
+  margin-top: 130px;
+  margin-left: 200px;
+  border: 1px solid #e0d5c3;
+  border-radius: 20px;
+  background: #fffdf8;
+  font-family: 'Inter', sans-serif;
+}
 
-        display: flex;
-        flex-direction: column;
-    }
+.formLogo {
+  display: flex;
+  width: 56px;
+  height: 56px;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  margin-top: 30px;
+  border: 2px solid #e0d5c3;
+  border-radius: 15px;
+  background: #f4eee3;
+}
 
-    .formLogo{
-        width: 56px;
-        height: 56px;
-        border: 2px solid #E0D5C3;
-        border-radius: 15px;
-        background-color: #F4EEE3;
-        align-self: center;
-        margin-top: 30px;
-        
-        display:flex;
-        justify-content: center;
-        align-items: center;
-    }
+.formLogo img {
+  display: block;
+  width: 51px;
+}
 
-    .formLogo img{
-        width: 51px;
-        display: block;
-    }
+.formTitle {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin-top: 5px;
+  margin-bottom: 15px;
+}
 
-    .formTitle{
-        margin-top: 5px;
-        margin-bottom: 15px;
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: center;
-    }
+.formTitle div:first-child {
+  margin-bottom: 5px;
+  color: #2b2620;
+  font-size: 24px;
+  font-weight: 700;
+}
 
-    .formTitle div:nth-child(1){
-        font-family: 'Inter', sans-serif;
-        color:#2B2620;
-        font-weight: 700;
-        font-size: 24px;
-        margin-bottom: 5px;
-    }
+.formTitle div:last-child {
+  color: #7a6a54;
+  font-size: 13px;
+  font-weight: 400;
+}
 
-    .formTitle div:nth-child(2){
-        font-family: 'Inter', sans-serif;
-        color:#7A6A54;
-        font-weight: 400;
-        font-size: 13px;
-    }
+.formColumn {
+  display: flex;
+  width: 394px;
+  flex-direction: column;
+  align-self: center;
+  margin-top: 15px;
+}
 
-    .formColumn{
-        margin-top: 15px;
-        align-self: center;
-        display: flex;
-        flex-direction: column;
-    }
+.formColumnTitle {
+  color: #7a6a54;
+  font-size: 13px;
+  font-weight: 700;
+}
 
-    .formColumn .formColumnTitle{
-        font-family: 'Inter', sans-serif;
-        color:#7A6A54;
-        font-size: 13px;
-        font-weight: 700;
-    } 
-    
-    .formColumn input[type="text"],
-    .formColumn input[type="password"]{
-        all: unset;
-        align-self:center;
-        margin-top: 5px;
-        width: 354px;
-        height: 40px;
-        background-color: #fff;
-        border:1.5px solid #E0D5C3;
-        border-radius: 10px;
-        padding: 0 20px;
+.formColumn > input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 44px;
+  margin-top: 5px;
+  padding: 0 20px;
+  border: 1.5px solid #e0d5c3;
+  border-radius: 10px;
+  outline: none;
+  background: #fff;
+  color: #7a6a54;
+  font: inherit;
+  font-size: 15px;
+}
 
-        color: #7A6A54;
-        font-family: 'Inter', sans-serif;
-        font-size: 15px;
-        font-weight: 400;
-    }
+.formColumn > input::placeholder {
+  color: #c8bba8;
+  font-size: 13px;
+}
 
-    .formColumn input[type="text"]::placeholder,
-    .formColumn input[type="password"]::placeholder{
-        color:#C8BBA8;
-        font-family: 'Inter', sans-serif;
-        font-size: 13px;
-        font-weight: 400;
-    }
+.formColumn > input:focus,
+.verificationInputs input:focus {
+  border-color: #b8922a;
+  box-shadow: 0 0 0 3px rgb(184 146 42 / 12%);
+}
 
-    .forgetPasswordText{
-        color:#B8922A;
-        font-family: 'Inter', sans-serif;
-        font-size: 12px;
-        font-weight: 400;
-        margin-top: 5px;
-        text-align: right;
-    }
+.forgetPasswordText {
+  align-self: flex-end;
+  margin-top: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b8922a;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
 
-    .formText{
-        color: #7A6A54;
-        font-family: 'Inter', sans-serif;
-        font-size: 12px;
-        font-weight: 400;
-    }
+.formText {
+  color: #7a6a54;
+  font-size: 12px;
+  font-weight: 400;
+}
 
-    .formText button{
-        all:unset;
-    }
-    
-    .formText a{
-        all:unset;
-        color:#B8922A;
-    }
+.signUpFormButton {
+  box-sizing: border-box;
+  display: block;
+  width: 394px;
+  height: 44px;
+  align-self: center;
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+}
 
-    .signUpFormButton{
-        all:unset;
-        align-self: center;
-        margin-top: 15px;
-        align-self: center;
-        display: block;
-        width: 394px;
-        height: 44px;
-        border-radius: 10px;      
-    }
+.createAccount {
+  margin-top: 50px;
+  margin-bottom: 5px;
+  border: 0;
+  background: #b8922a;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
 
-    .createAccount{
-        background-color: #B8922A;
-        color:#FFFFFF;
-        font-family: 'Inter', sans-serif;
-        font-size: 15px;
-        font-weight: 700;
-        text-align: center;
+.createAccount:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
 
-        margin-top: 50px;
-        margin-bottom: 5px;
-    }
+.secondaryButton {
+  margin-top: 15px;
+  border: 1.5px solid #e0d5c3;
+  background: #fff;
+  color: #2b2620;
+  font-size: 13px;
+  font-weight: 400;
+}
 
-    .continueWithGoogle{
-        background-color: #FFFFFF;
-        border:1.5px solid #E0D5C3;
-        color:#2B2620;
-        font-family: 'Inter', sans-serif;
-        font-size: 13px;
-        font-weight: 400;
-        text-align: center;
-    }
+.split {
+  display: flex;
+  width: 394px;
+  height: 15px;
+  align-items: center;
+  justify-content: space-between;
+  align-self: center;
+  margin-top: 10px;
+}
 
-    .split{
-        margin-left: 25px;
-        margin-top: 10px;
-        width: 394px;
-        height: 15px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-    }
+.splitLine {
+  display: block;
+  width: 148px;
+  height: 1.5px;
+  background: #e0d5c3;
+}
 
-    .split .splitLine{
-        display: block;
-        height: 1.5px;
-        width: 148px;
-        background-color: #E0D5C3;
-    }
+.afterButtonText {
+  margin-top: 25px;
+  text-align: center;
+  font-size: 13px;
+}
 
-    .afterButtonText{
-        margin-top: 25px;
-        text-align: center;
-        font-size: 13px;
-    }
+.createAccountLink {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b8922a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 
-    .afterButtonText a{
-        font-weight: 700;
-    }
+.codeColumn {
+  margin-top: 18px;
+}
+
+.verificationInputs {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 8px;
+  margin-bottom: 6.5px;
+}
+
+.verificationInputs input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 52px;
+  padding: 0;
+  border: 1.5px solid #e0d5c3;
+  border-radius: 11px;
+  outline: none;
+  background: #fff;
+  color: #7a6a54;
+  font: inherit;
+  font-size: 23px;
+  text-align: center;
+}
+
+.codeSendButton {
+  margin-top: 50px;
+}
+
+.codeMessage {
+  width: 394px;
+  align-self: center;
+  margin: 8px 0 0;
+  color: #7a6a54;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.codeMessage--error {
+  color: #c2382b;
+}
+
+@media (max-width: 700px) {
+  .form {
+    width: min(440px, calc(100% - 32px));
+    height: min(636px, calc(100% - 32px));
+    margin: 20px auto;
+  }
+
+  .formColumn,
+  .signUpFormButton,
+  .split,
+  .codeMessage {
+    width: calc(100% - 44px);
+  }
+
+  .verificationInputs {
+    gap: 5px;
+  }
+}
+
+.resendRow {
+  width: 394px;
+  align-self: center;
+  margin-top: 8px;
+  color: #7a6a54;
+  font-size: 12px;
+  text-align: center;
+}
+
+.resendButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #b8922a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.resendButton:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+
+@media (max-width: 700px) {
+  .resendRow {
+    width: calc(100% - 44px);
+  }
+}
 </style>
