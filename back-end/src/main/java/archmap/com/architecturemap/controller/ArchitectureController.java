@@ -68,4 +68,9 @@ public class ArchitectureController {
         log.info("search architectures uploaded by user: uploaderId={}, page={}", uploaderId, page);
         return Result.success(architectureService.searchAllByUser(uploaderId, page));
     }
+
+    @GetMapping("/suggestions")
+    public Result searchSuggestions() {
+        return Result.success(architectureService.searchSuggestions());
+    }
 }

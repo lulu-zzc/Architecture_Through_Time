@@ -1,5 +1,5 @@
 <script setup>
-import { onMounted } from 'vue';
+import { ref, watch } from 'vue'
 import { usedetailedArchInfoListStore } from '@/stores/detailedArchInfoListStore';
 
 const detailedArchInfoListStore=usedetailedArchInfoListStore();
@@ -11,12 +11,36 @@ const props = defineProps({
     }
 });
 
+const portraitWidth = ref(null)
+
+watch(() => props.arch.mainImage, () => {
+    portraitWidth.value = null
+})
+
+function handleMainImageLoad(event) {
+    const { naturalWidth, naturalHeight } = event.currentTarget
+
+    if (naturalWidth >= naturalHeight) {
+        portraitWidth.value = null
+        return
+    }
+    
+    portraitWidth.value = Math.min(180, 240 * naturalWidth / naturalHeight)
+}
+
 </script>
 
 <template>
     <div class="overview">
-        <!-- <img class="mainImage" src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcSf3XLcJeOWe0kpobCI63JgDl51JiGLLjXqF1K6pYXZBQ&s=10" alt=""> -->
-        <img class="mainImage" :src="arch.mainImage" alt="">
+        <img
+            v-if="arch.mainImage"
+            :key="arch.mainImage"
+            class="mainImage"
+            :src="arch.mainImage"
+            :alt="arch.name || 'Building cover photo'"
+            :style="portraitWidth === null ? null : { width: `${portraitWidth}px` }"
+            @load="handleMainImageLoad"
+        >
 
         <div class="group1">
             <h3>Quick Facts</h3>
@@ -110,12 +134,14 @@ const props = defineProps({
         background: #E7DDD0;
     }
     
-    .overview .mainImage{
+    .overview .mainImage {
+        display: block;
+        flex-shrink: 0;
         width: 276px;
+        max-width: 100%;
+        height: auto;
+        margin: 5px 5px;
         border-radius: 5px;
-        object-fit: cover;
-        align-self: center;
-        margin: 5px 0;
     }
 
     .overview .group1{

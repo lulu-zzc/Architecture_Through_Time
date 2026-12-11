@@ -14,9 +14,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
 public class TokenInterceptor implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {
-        log.info("request intercepted");
         if(request.getRequestURI().contains("/login")) {
-            log.info("login request, pass");
             return true;
         }
         String token=request.getHeader("token");
@@ -29,13 +27,11 @@ public class TokenInterceptor implements HandlerInterceptor {
             Claims claims=JwtUtils.parseJwt(token);
             Long userId = ((Number) claims.get("id")).longValue();
             CurrentHolder.set(userId);
-            log.info("current user id: {}", userId);
         }catch(Exception e){
-            log.error("JWT parse failed", e);
-            response.setStatus(401);
+            log.info("Authentication rejected: invalid or expired token");
+            response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             return false;
         }
-        log.info("valid token, pass");
         return true;
     }
 

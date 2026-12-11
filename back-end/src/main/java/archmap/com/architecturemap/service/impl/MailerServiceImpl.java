@@ -1,24 +1,48 @@
 package archmap.com.architecturemap.service.impl;
 
 import archmap.com.architecturemap.service.MailerService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailPreparationException;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 @Service
 public class MailerServiceImpl implements MailerService {
     private final JavaMailSender sender;
+    private final ObjectMapper objectMapper;
+    private final String provider;
+    private final String brevoApiKey;
     private final String from;
 
-    public MailerServiceImpl(JavaMailSender sender, @Value("${spring.mail.username}") String from) {
+    private final HttpClient httpClient = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
+
+    public MailerServiceImpl(
+            JavaMailSender sender,
+            ObjectMapper objectMapper,
+            @Value("${app.mail.provider}") String provider,
+            @Value("${app.mail.brevo-api-key}") String brevoApiKey,
+            @Value("${app.mail.from}") String from
+    ) {
         this.sender = sender;
+        this.objectMapper = objectMapper;
+        this.provider = provider;
+        this.brevoApiKey = brevoApiKey;
         this.from = from;
     }
 
@@ -70,6 +94,12 @@ public class MailerServiceImpl implements MailerService {
 
 
     private void sendMime(String toEmail, String subject, String plain, String html) {
+        if ("brevo".equalsIgnoreCase(provider)) {
+            sendWithBrevo(toEmail, subject, html);
+            return;
+        }
+        if (!"smtp".equalsIgnoreCase(provider)) throw new MailSendException("Unsupported mail provider");
+
         try {
             MimeMessage message = sender.createMimeMessage();
             MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
@@ -83,6 +113,37 @@ public class MailerServiceImpl implements MailerService {
         }
     }
 
+    private void sendWithBrevo(String toEmail, String subject, String html) {
+        if (brevoApiKey == null || brevoApiKey.isBlank()) throw new MailSendException("Brevo API key is not configured");
+        if (from == null || from.isBlank()) throw new MailSendException("Mail sender is not configured");
+        try {
+            Map<String, Object> payload = Map.of(
+                    "sender", Map.of("name", "Architecture Through Time", "email", from),
+                    "to", List.of(Map.of("email", toEmail)),
+                    "subject", subject,
+                    "htmlContent", html
+            );
+
+            String json = objectMapper.writeValueAsString(payload);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create("https://api.brevo.com/v3/smtp/email"))
+                    .timeout(Duration.ofSeconds(20))
+                    .header("accept", "application/json")
+                    .header("content-type", "application/json")
+                    .header("api-key", brevoApiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(json))
+                    .build();
+
+            HttpResponse<Void> response = httpClient.send(request, HttpResponse.BodyHandlers.discarding());
+            if (response.statusCode() < 200 || response.statusCode() >= 300)
+                throw new MailSendException("Brevo email request failed with HTTP status " + response.statusCode());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new MailSendException("Email request was interrupted", e);
+        } catch (IOException e) {
+            throw new MailSendException("Could not send email through Brevo", e);
+        }
+    }
 
     @Override
     public void sendSignupCode(String toEmail, String code) {

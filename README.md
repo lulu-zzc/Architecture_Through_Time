@@ -4,11 +4,9 @@ Architecture Through Time is an interactive platform for exploring buildings and
 
 Visitors can discover buildings and read about their history. Registered users can save buildings, contribute photos and comments, manage their profiles, and submit new buildings for review.
 
-<!-- IMAGE 1 — Place a screenshot of the home page here.
-Capture the 3D globe, timeline, and architectural style selector together.
-After adding the image to docs/images/home-map.webp, replace this comment with:
-![Architecture Through Time home page showing the 3D globe, timeline, and style filters](docs/images/home-map.webp)
--->
+<img src="docs/images/home-map.png"
+alt="Home page showing the globe, timeline, and style filters"
+width="850">
 
 ## Features
 
@@ -19,15 +17,13 @@ After adding the image to docs/images/home-map.webp, replace this comment with:
 - **Submit a building:** Suggest a new building and track whether the submission is pending, approved, or rejected.
 - **Personalize the map:** Toggle map rings from the home page or account preferences.
 
-<!-- IMAGE 2 — Place a screenshot of an open building detail card here.
-After adding the image to docs/images/building-detail.webp, replace this comment with:
-![Building detail card with historical information and photos](docs/images/building-detail.webp)
--->
+<img src="docs/images/building-detail.png"
+alt="Building detail card with historical information and photos"
+width="850">
 
-<!-- IMAGE 3 — Place a screenshot of the Submit a Building page here.
-After adding the image to docs/images/submit-building.webp, replace this comment with:
-![Submit a Building form](docs/images/submit-building.webp)
--->
+<img src="docs/images/submit-building.png"
+alt="Submit a Building form"
+width="850">
 
 ## Tech stack
 
@@ -36,7 +32,7 @@ After adding the image to docs/images/submit-building.webp, replace this comment
 | Frontend | Vue 3, Vite, Vue Router, Pinia, Three.js, Element Plus, Axios |
 | Backend | Java 17, Spring Boot, MyBatis, MySQL |
 | Image storage | Alibaba Cloud Object Storage Service (OSS) |
-| Email | SMTP for account verification and email codes |
+| Email | Gmail SMTP for local development; Brevo HTTP API for cloud deployment |
 
 ## Project structure
 
@@ -62,9 +58,12 @@ The frontend sends API requests to `/api`. During local development, Vite forwar
 
 The current backend configuration connects to a MySQL database named `architecture-history-map` at `localhost:3306`. Set `SPRING_DATASOURCE_URL` if your database is elsewhere.
 
-**Database schema and migration files are not included in the repository yet.** Until they are added, the backend requires an existing database with tables compatible with its MyBatis mappers.
+A MySQL schema is provided in `database/schema.sql`. It creates the
+application's tables in a new, empty MySQL 8 or later database.
 
-This repository does not provide user accounts, building records, uploaded images, or other initial application data. A new database will therefore have no buildings to show. Architectural styles are loaded from the backend `style` table; if that table has no records, the style selector will also be empty.
+The schema does not include building records, architectural styles, user
+accounts, or other application data. Existing data must be imported
+separately.
 
 Country names used by the frontend are defined in `front-end/src/constants/country.js`. Keep their numeric IDs consistent with any country records used by the backend.
 
@@ -81,8 +80,23 @@ Set the following environment variables in the shell or IDE that starts the back
 | `ARCHMAP_JWT_SECRETKEY` | Random JWT signing secret of at least 32 bytes; retain the same value across restarts |
 | `OSS_ACCESS_KEY_ID` | Alibaba Cloud OSS access key ID |
 | `OSS_ACCESS_KEY_SECRET` | Alibaba Cloud OSS access key secret |
+| `ARCHMAP_MAIL_PROVIDER` | Email provider: `smtp` for local Gmail SMTP or `brevo` for the Brevo API |
+| `BREVO_API_KEY` | Brevo API key; required when `ARCHMAP_MAIL_PROVIDER=brevo` |
+| `ARCHMAP_MAIL_FROM` | Sender email address; use a verified Brevo sender in Brevo mode |
 
-The SMTP sender address and OSS endpoint, bucket, and region are currently set in `back-end/src/main/resources/application.yml`. Override the Spring Mail and OSS settings if you use your own services. Never commit real credentials to Git.
+The default email sender and OSS endpoint, bucket, and region are configured
+in `back-end/src/main/resources/application.yml`. Use environment variables 
+to override the settings for your deployment.
+
+For local development, the application uses SMTP by default. Configure
+`ARCHMAP_GMAIL_APP_PASSWORD` and the sender address for your Gmail account.
+
+For a cloud environment that uses Brevo, set `ARCHMAP_MAIL_PROVIDER=brevo`,
+`BREVO_API_KEY`, and `ARCHMAP_MAIL_FROM`. The sender must be verified with
+Brevo. Keep API keys and passwords outside the repository.
+
+Environment variables must be configured in the shell, IDE, or hosting
+platform. Spring Boot does not automatically load the `.env` file.
 
 ### 3. Start the backend
 
@@ -137,7 +151,9 @@ Keep database, email, JWT, verification-code, and OSS credentials outside the re
 
 ## Current status
 
-The application code is in this repository. Database migrations, deployment configuration, and an automated test suite are not included yet. No initial application data is distributed with the project.
+The application code and a database schema are included in this repository.
+Versioned database migrations and deployment configuration are not included
+yet. No initial application data is distributed with the project.
 
 The backend is configured to accept image uploads up to 8 MB. Browser-side file checks do not replace backend validation.
 

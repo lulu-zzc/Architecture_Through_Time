@@ -131,12 +131,14 @@ function handlePagePointerMove(event) {
         </h1>
       </Transition>
 
-      <div class="timeline-layer">
-        <Timeline :minYear="MIN_YEAR" @change="handleYearChange" />
-      </div>
+      <div class="map-controls">
+        <div class="timeline-layer">
+          <Timeline :minYear="MIN_YEAR" @change="handleYearChange" />
+        </div>
 
-      <div class="style-selector-layer">
-        <StyleSelector @change="handleSelect" />
+        <div class="style-selector-layer">
+          <StyleSelector @change="handleSelect" />
+        </div>
       </div>
 
       <ThreeDEarthMap
@@ -192,16 +194,41 @@ function handlePagePointerMove(event) {
   z-index: 2000;
 }
 
+.map-controls {
+  position: absolute;
+  inset: clamp(36px, 6dvh, 60px) 12px
+       clamp(28px, 4.5dvh, 44px) clamp(12px, 4vw, 45px);
+  z-index: 3002;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  row-gap: 24px;
+  pointer-events: none;
+  top: calc(clamp(36px, 6dvh, 60px) - 4px);
+  bottom: calc(clamp(28px, 4.5dvh, 44px) + 4px);
+}
+
 .timeline-layer {
-  position: fixed;
-  z-index: 3001;
+  width: 100px;
+  min-height: 0;
+  margin-inline-start: clamp(0px, calc(7vw - 36px), 35px);
+  container: timeline / size;
+  height: min(100%, 67dvh, 670px);
+  align-self: start;
+}
+
+.timeline-layer :deep(.year-timeline__handle),
+.style-selector-layer {
   pointer-events: auto;
 }
 
 .style-selector-layer {
-  position: fixed;
-  z-index: 3002;
-  pointer-events: auto;
+  width: min(536px, 100%);
+}
+
+@media (max-width: 760px) {
+  .map-controls {
+    bottom: 88px;
+  }
 }
 
 .home-title {

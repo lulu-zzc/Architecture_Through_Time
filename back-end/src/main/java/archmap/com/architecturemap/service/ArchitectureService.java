@@ -20,4 +20,6 @@ public interface ArchitectureService {
     Architecture searchRandom();
 
     ArchitectureSearchByUserVO searchAllByUser(Integer uploaderId, Integer page);
+
+    List<Architecture> searchSuggestions();
 }

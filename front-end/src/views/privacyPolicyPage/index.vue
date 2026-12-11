@@ -5,7 +5,7 @@
 
       <p class="document-meta">
         <strong>Architecture Through Time</strong><br />
-        <strong>Last Updated: November 23, 2026</strong>
+        <strong>Last Updated: December 10, 2026</strong>
       </p>
 
       <section>
@@ -20,7 +20,7 @@
         </p>
         <p>
           In this Policy, “we,” “us,” and “our” refer to Zhouchang Zhang and Xiyuan Zhou,
-          the operator(s) of Architecture Through Time.
+          the operators of Architecture Through Time.
         </p>
         <p>
           Our Terms of Service describe the rules for using the Service. This Privacy Policy
@@ -78,8 +78,7 @@
 
         <h3>Technical and Operational Information</h3>
         <p>
-          We process technical information to deliver and protect the Service. This includes
-          IP addresses used to limit repeated email sign-in and verification requests.
+          We process technical information to deliver and protect the Service.
         </p>
         <p>
           Application logs may record account identifiers, request details, search parameters,
@@ -137,7 +136,7 @@
         </p>
         <p>
           If you believe that your account has been accessed without permission, contact us
-          at <a>architecturesthroughtime@gmail.com</a>.
+          at <a href="mailto:architecturesthroughtime@gmail.com">architecturesthroughtime@gmail.com</a>.
         </p>
         <p>No online service can guarantee absolute security.</p>
       </section>
@@ -236,8 +235,9 @@
           uploaded images.
         </p>
         <p>
-          We also use Gmail to deliver verification codes and account-related
-          messages, and [HOSTING PROVIDER(S)] to operate the deployed Service.
+          We use Vercel to host the website's frontend, Railway to run the backend
+          and database, and Brevo to deliver verification codes and other
+          account-related emails.
         </p>
         <p>
           These providers process information relevant to their functions. For example,
@@ -399,7 +399,7 @@
 
         <h3>Further Requests</h3>
         <p>
-          You may contact <a>architecturesthroughtime@gmail.com</a> about information or content that remains after
+          You may contact <a href="mailto:architecturesthroughtime@gmail.com">architecturesthroughtime@gmail.com</a> about information or content that remains after
           account deletion.
         </p>
         <p>
@@ -409,44 +409,7 @@
       </section>
 
       <section>
-        <h2>11 — Your Choices and Requests</h2>
-        <p>The Service provides controls to:</p>
-        <ul>
-          <li>Update profile information;</li>
-          <li>Change your email address through verification;</li>
-          <li>Change your password;</li>
-          <li>Manage bookmarks;</li>
-          <li>Remove photo likes;</li>
-          <li>Delete your own comments and gallery photographs;</li>
-          <li>Change certain display preferences;</li>
-          <li>Delete your account.</li>
-        </ul>
-        <p>
-          You may also clear information stored in your browser through its site-data
-          settings.
-        </p>
-        <p>
-          Clearing your browser’s site data does not delete your account or information
-          stored on our servers. Conversely, deleting your account does not necessarily
-          clear display preferences stored in other browsers or devices.
-        </p>
-        <p>
-          Depending on applicable law, you may have rights to request access, correction,
-          deletion, or a copy of personal information, or to object to or restrict certain
-          processing.
-        </p>
-        <p>
-          Send requests to <a>architecturesthroughtime@gmail.com</a>. We may need information reasonably necessary
-          to verify your identity or your connection to the relevant account or content.
-        </p>
-        <p>
-          Where applicable, you may also have the right to complain to a data protection
-          authority.
-        </p>
-      </section>
-
-      <section>
-        <h2>12 — Children’s Privacy</h2>
+        <h2>11 — Children’s Privacy</h2>
         <p>
           The Service is not intended for children under 13. Children under 13 should not
           create accounts or submit personal information.
@@ -460,12 +423,12 @@
         </p>
         <p>
           If you believe that a child under 13 has provided personal information, contact
-          <a>architecturesthroughtime@gmail.com</a>.
+          <a href="mailto:architecturesthroughtime@gmail.com">architecturesthroughtime@gmail.com</a>.
         </p>
       </section>
 
       <section>
-        <h2>13 — International Processing</h2>
+        <h2>12 — International Processing</h2>
         <p>
           The Service may be accessed from different countries. Depending on where you live
           and where our operators and providers are located, your information may be
@@ -475,7 +438,7 @@
           Uploaded images are stored in Alibaba Cloud’s US West region. 
           Our application and database are hosted in the United States. 
           The Service is administered from the United States. 
-          Email processing locations depend on Google’s service arrangements.
+           Email processing locations depend on Brevo’s service arrangements.
         </p>
         <p>
           Privacy laws in those locations may differ from those where you live. Where
@@ -488,7 +451,7 @@
       </section>
 
       <section>
-        <h2>14 — Changes to This Privacy Policy</h2>
+        <h2>13 — Changes to This Privacy Policy</h2>
         <p>
           We may update this Privacy Policy when the Service or our information practices
           change.
@@ -505,14 +468,16 @@
       </section>
 
       <section>
-        <h2>15 — Contact</h2>
+        <h2>14 — Contact</h2>
         <p>For privacy questions or requests, contact:</p>
         <p>
           Zhouchang Zhang and Xiyuan Zhou<br />
           Architecture Through Time<br />
-          Email: <a>architecturesthroughtime@gmail.com</a><br />
+          Email: <a href="mailto:architecturesthroughtime@gmail.com">architecturesthroughtime@gmail.com</a><br />
         </p>
       </section>
+
+      <p class="document-end"><strong>End of Privacy policy</strong></p>
     </article>
   </main>
 </template>
@@ -535,6 +500,7 @@
 }
 
 a{
+  color:#1155ccff;
   text-decoration: underline;
 }
 
@@ -570,6 +536,10 @@ p {
 ul {
   margin: 0 0 18px;
   padding-left: 22px;
+}
+
+.document-end {
+  margin-top: 20px;
 }
 
 @media (max-width: 600px) {

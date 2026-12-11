@@ -65,7 +65,7 @@ public class UserController {
     @PutMapping
     public Result update(@RequestHeader(value = "token", required = false) String token, @RequestBody User user){
         Integer userId = currentUserId(token);
-        log.info("update user id: {}, user:{}", userId, user);
+        log.info("User profile update requested, userId={}", userId);
         userService.update(userId, user);
         return Result.success();
     }

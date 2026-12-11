@@ -97,4 +97,9 @@ public class ArchitectureServiceImpl implements ArchitectureService {
         Page<Architecture> result = (Page<Architecture>) list;
         return new ArchitectureSearchByUserVO(result.getPages(), result.getTotal(), result.getResult());
     }
+
+    @Override
+    public List<Architecture> searchSuggestions() {
+        return architectureMapper.searchSuggestions();
+    }
 }

@@ -7,7 +7,7 @@
 
       <p class="document-meta">
         <strong>Architecture Through Time</strong><br />
-        <strong>Last Updated: November 23, 2026</strong>
+        <strong>Last Updated: December 5, 2026</strong>
       </p>
 
       <section>
@@ -24,7 +24,7 @@
         </p>
         <p>
           In these Terms, “Architecture Through Time,” “we,” “us,” or “our” refers to
-          Architecture Through Time and its operators.
+          Architecture Through Time and its operators, Zhouchang Zhang and Xiyuan Zhou.
         </p>
       </section>
 
@@ -40,7 +40,7 @@
           <li>Historical timelines and architectural style filters</li>
           <li>Building photographs and galleries</li>
           <li>Search and random discovery features</li>
-          <li>Saved buildings and bookmarks</li>
+          <li>Saved buildings</li>
           <li>User comments</li>
           <li>Photo uploads, photo likes, and photo reporting</li>
           <li>Building submissions for review and possible inclusion in the Service</li>
@@ -72,7 +72,7 @@
           If you believe that someone has accessed your account without permission, please
           contact us at:
         </p>
-        <a>architecturesthroughtime@gmail.com</a>
+        <a href="mailto:architecturesthroughtime@gmail.com">architecturesthroughtime@gmail.com</a>
         <p>
           We may suspend or terminate accounts that violate these Terms or interfere with the
           operation or security of the Service.
@@ -147,7 +147,7 @@
           These Terms do not grant you rights in those materials beyond those licenses.
         </p>
         <p>
-          If you believe that content on the Service infringes your rights, please contact us at <a>architecturesthroughtime@gmail.com</a>. 
+          If you believe that content on the Service infringes your rights, please contact us at <a href="mailto:architecturesthroughtime@gmail.com">architecturesthroughtime@gmail.com</a>. 
           Identify the content, provide its location on the Service, explain the rights concerned, and provide contact information so that we can follow up.
         </p>
       </section>
@@ -193,7 +193,6 @@
 
       <section>
         <h2>09 — Availability</h2>
-        <p>We may modify, suspend, or discontinue all or part of the Service at any time.</p>
         <p>
           We do not guarantee that the Service will always be available, uninterrupted, or
           error-free.
@@ -259,6 +258,7 @@
         <p>
           If you want to remove your gallery photographs using the available deletion controls, please do so before deleting your account. 
           After account deletion, you will no longer be able to manage those contributions through that account.
+          If you need any help, please contact us at <a href="mailto:architecturesthroughtime@gmail.com">architecturesthroughtime@gmail.com</a>. 
         </p>
         <p>
           Account deletion does not necessarily erase every associated file or record from storage. 
@@ -273,7 +273,7 @@
       <section>
         <h2>15 — Governing Law</h2>
         <p>
-          These Terms will be governed by the laws applicable to WA, United States, except
+          These Terms will be governed by the laws applicable to Washington State (WA), United States, except
           where applicable law requires otherwise.
         </p>
       </section>
@@ -282,7 +282,7 @@
         <h2>16 — Contact</h2>
         <p>Questions about these Terms can be sent to:</p>
         <p>Zhouchang Zhang and Xiyuan Zhou</p>
-        <a>architecturesthroughtime@gmail.com</a>
+        <a href="mailto:architecturesthroughtime@gmail.com">architecturesthroughtime@gmail.com</a>
         <p>Architecture Through Time</p>
       </section>
 
@@ -315,6 +315,7 @@ h1 {
 }
 
 a{
+  color:#1155ccff;
   text-decoration: underline;
 }
 

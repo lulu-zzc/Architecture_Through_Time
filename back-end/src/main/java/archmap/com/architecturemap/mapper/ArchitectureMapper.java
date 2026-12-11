@@ -22,9 +22,12 @@ public interface ArchitectureMapper {
 
     List<Architecture> searchByIds(List<Integer> ids);
 
-    @Select("select detail.id, detail.id_arch, detail.location, detail.summary,detail.height, detail.construction_period, detail.visitor_status, detail.preservation_status, detail.preservation_condition, detail.famous_for, detail.main_image, detail.uploader_id, \n" +
-            "    a.id, a.name, a.year, a.style, a.longitude, a.latitude, a.id, a.name, a.year, a.style, a.longitude, a.latitude \n" +
-            "    from architecture a left join detail on detail.id_arch=a.id where a.id=#{id}")
+    @Select("""
+            SELECT a.id AS id, a.name, a.year, a.style, a.longitude, a.latitude, 
+            d.location, d.summary, d.height, d.construction_period, d.visitor_status, d.preservation_status, d.preservation_condition, d.famous_for, d.main_image, d.uploader_id 
+            FROM architecture a LEFT JOIN detail d ON d.id_arch = a.id
+            WHERE a.id = #{id}
+    """)
     Architecture searchDetailById(Integer id);
 
     @Select("select count(*) from architecture")
@@ -45,4 +48,6 @@ public interface ArchitectureMapper {
     List<Architecture> searchAllByUser(Integer uploaderId);
 
     List<Architecture> searchByIdsAndUploader(@Param("ids") List<Integer> ids, @Param("uploaderId") Integer uploaderId);
+
+    List<Architecture> searchSuggestions();
 }

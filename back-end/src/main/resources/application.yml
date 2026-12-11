@@ -1,8 +1,11 @@
+server:
+  port: ${PORT:8080}
+
 spring:
   application:
     name: architecture-map
   datasource:
-    url: jdbc:mysql://localhost:3306/architecture-history-map
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/architecture-history-map}
     driver-class-name: com.mysql.cj.jdbc.Driver
     username: ${MYSQL_ARCHMAP_USERNAME}
     password: ${MYSQL_ARCHMAP_PASSWORD}
@@ -10,7 +13,7 @@ spring:
     host: smtp.gmail.com
     port: 587
     username: architecturesthroughtime@gmail.com
-    password: ${ARCHMAP_GMAIL_APP_PASSWORD}
+    password: ${ARCHMAP_GMAIL_APP_PASSWORD:}
     properties:
       mail.smtp.auth: true
       mail.smtp.starttls.enable: true
@@ -25,17 +28,16 @@ spring:
 app:
   signup:
     code-hmac-key: ${ARCHMAP_SIGNUP_CODE_HMAC_KEY}
-
+  mail:
+    provider: ${ARCHMAP_MAIL_PROVIDER:smtp}
+    brevo-api-key: ${BREVO_API_KEY:}
+    from: ${ARCHMAP_MAIL_FROM:architecturesthroughtime@gmail.com}
 
 mybatis:
   configuration:
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl
     map-underscore-to-camel-case: true
   mapper-locations: classpath:archmap.com.architecturemap.mapper/*.xml
-
-logging:
-  level:
-    org.springframework.jdbc.support.JdbcTransactionManager: debug
 
 
 aliyun:

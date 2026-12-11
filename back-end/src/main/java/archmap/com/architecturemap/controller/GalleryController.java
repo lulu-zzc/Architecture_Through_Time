@@ -33,8 +33,8 @@ public class GalleryController {
 
     @PostMapping
     public Result insert(@RequestBody Gallery gallery){
-        log.info("insert gallery image: {}", gallery);
         galleryService.insert(gallery);
+        log.info("Gallery photo added: architectureId={}", gallery.getIdArch());
         return Result.success();
     }
 

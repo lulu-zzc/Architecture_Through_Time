@@ -302,15 +302,12 @@ function finishDrag(event) {
   --styles-metal: #8b6737;
   --styles-paper: #f5efe5;
 
-  position: fixed;
-  top: min(785px, calc(100dvh - 139px));
   box-sizing: border-box;
-  width: 536px;
-  height: 115px;
-  padding: 13px 0 10px;
+  width: 100%;
   color: var(--styles-ink);
   font-family: 'Inria Serif', Georgia, serif;
-  margin-left: 45px;
+  position: relative;
+  padding: clamp(6px, 1.4dvh, 13px) 0 20px;
 }
 
 .architecture-styles *,

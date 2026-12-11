@@ -84,7 +84,7 @@ GET /architecture?startYear=1300&endYear=1885&style=1,2
 
 ### `GET /architecture/search`
 
-**Public.** Searches building names. Used for search suggestions.
+**Public.** Searches building names. No use yet.
 
 | Query parameter | Type | Description |
 | --- | --- | --- |
@@ -101,6 +101,33 @@ GET /architecture?startYear=1300&endYear=1885&style=1,2
 | `ids` | Integer list | Building IDs, for example `ids=1,2` |
 
 `data` is an array of building summaries.
+
+### `GET /architecture/suggestions`
+
+**Public.** Returns up to four randomly selected building summaries for the search panel. No parameters are required.
+
+Each request makes a new random selection. Buildings are not repeated within the same response. If fewer than four buildings exist, the response contains the available buildings; if none exist, `data` is an empty array.
+
+Summary fields include `id`, `name`, `style`, `location`, `constructionPeriod`, and `mainImage`.
+
+Example response:
+
+```json
+{
+  "code": 1,
+  "msg": "success",
+  "data": [
+    {
+      "id": 7,
+      "name": "Example Building",
+      "style": 2,
+      "location": "Paris, France",
+      "constructionPeriod": "1900",
+      "mainImage": "https://example.com/building.jpg"
+    }
+  ]
+}
+```
 
 ### `GET /architecture/detail/{id}`
 

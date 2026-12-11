@@ -20,3 +20,7 @@ export const searchAllByUserApi=(page) => {
     return request.get('/architecture/user', {params: { page } })
 }
 
+export const searchSuggestionsApi = () => {
+    return request.get('/architecture/suggestions');
+};
+

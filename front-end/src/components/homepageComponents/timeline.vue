@@ -34,7 +34,7 @@ const yearSpan = computed(() => (
   + (currentYear - recentSegmentStart.value) * recentYearsScale
 ))
 
-// 限制年份范围
+// limit year range
 function clampYear(year) {
   return Math.min(currentYear, Math.max(props.minYear, Math.round(year)))
 }
@@ -199,7 +199,6 @@ onMounted(()=>{
     aria-label="Year range"
   >
     <div ref="scaleElement" class="year-timeline__scale">
-      <!-- 底线 -->
       <div class="year-timeline__rail" aria-hidden="true" />
       <div
         class="year-timeline__selection"
@@ -283,15 +282,11 @@ onMounted(()=>{
 
 <style scoped>
 .year-timeline {
-  --timeline-height: min(67dvh, 670px, calc(100dvh - 254px));
   --timeline-ink: #3a332c;
   --timeline-muted: #c8bba8;
   --timeline-accent: #8b6737;
   --timeline-paper: #f5efe5;
-
-  position: fixed;
-  top: clamp(72px, 10.5dvh, 95px);
-  left: 80px;
+  height: 100%;
   box-sizing: border-box;
   font-family: 'Inria Serif', serif;
 }
@@ -305,7 +300,7 @@ onMounted(()=>{
 .year-timeline__scale {
   position: relative;
   width: 100%;
-  height: var(--timeline-height);
+  height: 100%;
   user-select: none;
 }
 
@@ -453,6 +448,14 @@ onMounted(()=>{
 @media (prefers-reduced-motion: reduce) {
   .year-timeline__handle {
     transition: none;
+  }
+}
+
+@container timeline (max-height: 440px) {
+  .year-timeline__tick:not(.year-timeline__tick--edge):has(
+    + .year-timeline__tick--edge
+  ) .year-timeline__year {
+    visibility: hidden;
   }
 }
 </style>

@@ -19,8 +19,8 @@ public class ReportedImageController {
 
     @PostMapping
     public Result report(@RequestBody ReportedImage reportedImage){
-        log.info("report image:{}", reportedImage);
         reportedImageService.report(reportedImage);
+        log.info("Image report submitted: galleryId={}", reportedImage.getIdGallery());
         return Result.success();
     }
 }

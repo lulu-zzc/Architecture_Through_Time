@@ -217,14 +217,14 @@
       z-index: 2990;
       min-width: 60px;
       max-width: min(160px, calc(100vw - 20px));
-      padding: 4px 4px;
+      padding: 1px 4px;
       border: 1px solid rgb(157 139 112 / 34%);
       border-radius: 3px;
       background: rgb(244 236 226 / 70%);
       box-shadow: 0 5px 16px rgb(75 64 52 / 9%);
       color: #4b4034;
       font-family: "Inria Serif", serif;
-      line-height: 1;
+      line-height: 1.3;
       pointer-events: none;
       user-select: none;
     }
@@ -993,8 +993,8 @@
     const HALO_INNER_RADIUS_SCALE = 1.42
     const HALO_MIDDLE_RADIUS_SCALE = 2.55
     const HALO_OUTER_RADIUS_SCALE = 3.85
-    const stemLength = GLOBE_RADIUS * 0.045
-    const HOVER_STEM_EXTENSION = GLOBE_RADIUS * 0.045
+    const stemLength = GLOBE_RADIUS * 0.05
+    const HOVER_STEM_EXTENSION = GLOBE_RADIUS * 0.055
     // Extend only the lower end into the displaced terrain. Depth testing hides
     // the buried section, so the visible stem meets hills and plains cleanly.
     const stemSurfaceInset = GLOBE_RADIUS * 0.045 

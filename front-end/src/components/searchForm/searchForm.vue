@@ -1,6 +1,6 @@
 <script setup>
-import {ref, watch, onMounted, onBeforeUnmount} from 'vue';
-import {searchByNameApi, searchByIdsApi} from '@/api/architecture';
+import { ref, watch, onBeforeUnmount } from 'vue';
+import { searchByNameApi, searchSuggestionsApi } from '@/api/architecture';
 import { useSearchArchStore } from '@/stores/searchArchStore';
 import DetailedArchInfoCard from '../detailedArchInfoCard/detailedArchInfoCard.vue';
 
@@ -49,7 +49,6 @@ const startDrag = (event) => {
 const searchName=ref('');
 const resultArchList=ref([]);
 
-const suggestionArchIds=[1,2,3,4];
 const suggestedArchList=ref([]);
 
 const searchByName=async()=>{
@@ -85,25 +84,28 @@ onBeforeUnmount(() => {
 });
 
 //suggestion
-const searchSuggestion=async()=>{
-    try{
-        const result=await searchByIdsApi(suggestionArchIds);
-        console.log('search suggested architecture id:', suggestionArchIds.value);
-        console.log('back-end returned value:', result);
-        if(result.code){
-            suggestedArchList.value = result.data;
-        } else {
-            suggestedArchList.value = [];
-        }
-    }catch (error) {
-        console.error('searching failed:', error);
+const searchSuggestion = async () => {
+    try {
+        const result = await searchSuggestionsApi();
+        suggestedArchList.value = result.code === 1 && Array.isArray(result.data)? result.data: [];
+    } catch (error) {
+        console.error('Loading suggestions failed:', error);
         suggestedArchList.value = [];
     }
-}
+};
 
-onMounted(()=>{
-  searchSuggestion(); 
-})
+watch(
+    () => searchArchStore.searchFormVisible,
+    (visible) => {
+        if (visible) {
+            searchName.value = '';
+            resultArchList.value = [];
+            suggestedArchList.value = [];
+            searchSuggestion();
+        }
+    },
+    { immediate: true }
+);
 
 //Detailed Arch Card
 const selectedIdArch=ref(null);

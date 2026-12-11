@@ -8,40 +8,16 @@ function jumpBack(){
 
 const sourceColumns = [
     [
-        "Britannica (cdn.britannica.com)",
-        "History Hit (historyhit.com)",
-        "Condé Nast Traveler (media.cntraveler.com)",
-        "Relais du Louvre (relaisdulouvre.com)",
-        "Westminster Abbey (westminster-abbey.org)",
-        "Wikimedia Commons (upload.wikimedia.org)",
-        "Architectural Paper (archpaper.com)",
-        "Paris to Versailles (via a cloudimg.io proxy)",
-        "Friends of Notre-Dame de Paris (friendsofnotredamedeparis.org)",
-        "Say Media (images.saymedia-content.com)",
-        "iStock (media.istockphoto.com)",
-        "USA Today (usatoday.com)",
-        "Today's Catholic (todayscatholic.org)",
-        "Artsy (CloudFront URLs, d7hftxdivxxvm.cloudfront.net)",
-        "Pinterest (i.pinimg.com)",
-        "Feminism and Religion (feminismandreligion.com)",
-        "Lotz in Translation (lotzintranslation.com)",
-        "Friends of Chartres (friendsofchartres.org)",
-        "Web Gallery of Art (wga.hu)",
-        "San Angelo Standard-Times (gosanangelo.com)",
-        "Cologne Cathedral official sites (colognecathedral.net and colognecathedral.de)"
-    ],
+        "Unsplash (images.unsplash.com).",
+        "Figma (figma.com). ",
+    ]
+]
+
+const globeSourceColumns = [
     [
-        "Public Delivery (publicdelivery.org)",
-        "Lebsack.net (lebsack.net)",
-        "Destination One (img.destination.one)",
-        "TripSavvy (tripsavvy.com)",
-        "Architectural Digest (media.architecturaldigest.com)",
-        "Artnet (news.artnet.com)",
-        "The Artist (theartist.me)",
-        "CNN (media.cnn.com)",
-        "The New York Times (static01.nyt.com)",
-        "Unsplash (images.unsplash.com) & (plus.unsplash.com)",
-        "Figma (figma.com)"
+        "Terrain elevation: NOAA National Centers for Environmental Information (2022), ETOPO 2022 15 Arc-Second Global Relief Model. https://doi.org/10.25921/fd45-gt74.",
+        "Country boundaries and rivers: Natural Earth, 1:10 million Admin 0 Boundary Lines and Rivers + Lake Centerlines datasets. Public domain. https://www.naturalearthdata.com/.",
+        "Surface material: White Plaster 02 by Rob Tuytel, provided by Poly Haven under CC0. https://polyhaven.com/a/white_plaster_02.",
     ]
 ]
 </script>
@@ -89,6 +65,20 @@ const sourceColumns = [
                     </div>  
                 </div>
             </div>
+
+            <div class="responseCard" role="note" aria-labelledby="responseTitle">
+                <el-icon class="responseCard__icon" aria-hidden="true"><Clock /></el-icon>
+
+                <div>
+                    <div id="responseTitle" class="responseCard__title">How we respond</div>
+                    <p class="responseCard__text">
+                        Email is the preferred method of contact for all non-urgent inquiries.
+                        We will respond to emails within three business days. Phone availability
+                        is limited, but we will make every effort to return missed calls as soon
+                        as possible.
+                    </p>
+                </div>
+            </div>
         </div>
 
         <div class="ourTeam">
@@ -122,7 +112,6 @@ const sourceColumns = [
 
         <div class="dataSource">
             <div class="title">Credits and Data Sources</div>
-            <div class="subtitle">Data and resources used in this project</div>
 
             <div class="sourceInfo">
                 <ul
@@ -137,9 +126,25 @@ const sourceColumns = [
             </div>
         </div>
 
+        <div class="dataSource">
+            <div class="title">Globe Data and Materials</div>
+
+            <div class="sourceInfo">
+                <ul
+                    v-for="(column, columnIndex) in globeSourceColumns"
+                    :key="columnIndex"
+                    class="sourceColumn"
+                >
+                    <li v-for="source in column" :key="source">
+                        {{ source }}
+                    </li>
+                </ul>
+            </div>
+        </div>
+
         <div class="terms">
             <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>
-            <a href="/terms" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
+            <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
             <a href="mailto:architecturesthroughtime@gmail.com">Contact</a>
         </div>
     </body>
@@ -339,11 +344,8 @@ const sourceColumns = [
     }
 
     .dataSource .sourceInfo {
-        display: grid;
-        grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-        gap: 30px;
         margin-top: 12px;
-        margin-bottom: 45px;
+        margin-bottom: 12px;
     }
 
     .dataSource .sourceColumn {
@@ -381,7 +383,7 @@ const sourceColumns = [
     }
 
     .terms{
-        margin-top: auto;
+        margin-top: 80px;
         margin-bottom: 150px;
         width: 100%;
         display: flex;
@@ -400,5 +402,41 @@ const sourceColumns = [
     .terms a:nth-child(1),
     .terms a:nth-child(2){
         border-right:1.5px solid #D7C9B4;
+    }
+
+    .contactUs .responseCard {
+        box-sizing: border-box;
+        display: flex;
+        gap: 8px;
+        width: 100%;
+        margin-top: 4px;
+        padding: 12px 16px;
+        background: #F6EFDF;
+        border: 1px solid #e7d9b8;
+        border-left: 3px solid #b8922a;
+        border-radius: 11px;
+    }
+
+    .contactUs .responseCard__icon {
+        flex: none;
+        margin-top: 2px;
+        color: #2b2620;
+        font-size: 19px;
+    }
+
+    .contactUs .responseCard__title {
+        color: #2b2620;
+        font-family: 'Inria Serif', serif;
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .contactUs .responseCard__text {
+        margin: 5px 0 0;
+        color: #7b6957;
+        font-family: 'Inria Serif', serif;
+        font-size: 13px;
+        line-height: 1.25;
     }
 </style>

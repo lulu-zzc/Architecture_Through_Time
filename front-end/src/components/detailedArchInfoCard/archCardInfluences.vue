@@ -1,4 +1,16 @@
 <script setup>
+import { ref } from 'vue'
+
+const portraitWidth = ref(null)
+
+function handleInfluenceImageLoad(event) {
+    const { naturalWidth, naturalHeight } = event.currentTarget
+
+    portraitWidth.value = naturalWidth < naturalHeight
+        ? Math.min(180, 240 * naturalWidth / naturalHeight)
+        : null
+}
+
 const props = defineProps({
     arch: {
         type: Object,
@@ -30,7 +42,14 @@ if(influenceList.length>=3){
 
 <template>
     <div class="influences">
-        <img class="styleImage" :src="influenceImage" :alt="props.arch.name">
+        <img
+            v-if="influenceImage"
+            class="styleImage"
+            :src="influenceImage"
+            :alt="props.arch.name"
+            :style="portraitWidth === null ? null : { width: `${portraitWidth}px` }"
+            @load="handleInfluenceImageLoad"
+        >
 
         <p class="description" v-if="description1!=null&&description1.trim().length>0">
             {{ description1 }}
@@ -67,9 +86,10 @@ if(influenceList.length>=3){
     }
 
     .styleImage {
-        width: 100%;
         display: block;
-        object-fit: cover;
+        width: 276px;
+        max-width: 100%;
+        height: auto;
         border-radius: 8px;
     }
 

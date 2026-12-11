@@ -54,4 +54,13 @@
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
 
+    <select id="searchSuggestions" resultType="archmap.com.architecturemap.pojo.Architecture">
+        select arch.id, arch.name, arch.style,
+        detail.location, detail.construction_period, detail.main_image
+        from architecture arch
+        left join detail on arch.id = detail.id_arch
+        order by RAND()
+        limit 4
+    </select>
+
 </mapper>

@@ -27,9 +27,9 @@ public class CommentController {
 
     @PostMapping
     public Result insert(@RequestHeader(value = "token", required = false) String token, @RequestBody Comment comment){
-        log.info("insert comment: {}",comment);
         comment.setIdUser(currentUserId(token));
         commentService.insert(comment);
+        log.info("Comment created: userId={}, architectureId={}", comment.getIdUser(), comment.getIdArch());
         return Result.success();
     }
 
