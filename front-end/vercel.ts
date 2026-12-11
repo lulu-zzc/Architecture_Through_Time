@@ -4,7 +4,7 @@ export const config: VercelConfig = {
   routes: [
     routes.rewrite(
         '/api/(.*)',
-        'https://back-end-production-1ceba517.up.railway.app//$1',
+        'https://back-end-production-1ceba517.up.railway.app/$1',
         {
           requestHeaders: {
             'x-archmap-gateway-key': deploymentEnv('ARCHMAP_GATEWAY_SECRET'),
