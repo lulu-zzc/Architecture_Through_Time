@@ -9,7 +9,7 @@ import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore';
 
 const logInAndSignUpStore=useLogInAndSignUpStore();
 const router = useRouter();
-const imageUrl ='@/assets/logInAndSignUpPageBgi.png';
+const imageUrl ='@/assets/logInAndSignupPageBgi.png';
 
 onMounted(() => {
     const image = new Image();
@@ -43,7 +43,7 @@ onMounted(() => {
             rgba(246, 239, 224, 0.08),
             rgba(246, 239, 224, 0.08)
             ),
-            url('@/assets/logInAndSignUpPageBgi.png');        
+            url('@/assets/logInAndSignupPageBgi.png');        
 
         background-repeat: no-repeat;
         background-size: cover;
