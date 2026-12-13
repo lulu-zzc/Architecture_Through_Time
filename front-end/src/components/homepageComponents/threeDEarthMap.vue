@@ -1,7 +1,6 @@
 <style scoped>
     .archival-globe {
       --paper: #ece2d8;
-      --paper-shadow: #e3d3bf;
       --ink: #4b4034;
       position: relative;
       width: 100%;
@@ -177,6 +176,27 @@
       cursor: grab;
     }
 
+    .country-hover-name {
+      position: absolute;
+      z-index: 3;
+      max-width: min(28ch, 43%);
+      padding: 3px 10px;
+      border: 1px solid rgb(255 245 224 / 30%);
+      border-radius: 300px;
+      background: linear-gradient(170deg, rgb(255 247 228 / 28%), rgb(230 203 161 / 5%));
+      -webkit-backdrop-filter: blur(3px) saturate(1.2);
+      backdrop-filter: blur(3px) saturate(1.2);
+      box-shadow:
+        inset 0 1px 2px rgb(255 250 233 / 72%),
+        inset 0 -2px 4px rgb(139 102 53 / 13%),
+        0 3px 10px rgb(73 49 26 / 19%);
+      color: #523921;
+      font: 600 13px/1.2 'Inria Serif', Georgia, serif;
+      text-align: center;
+      overflow-wrap: anywhere;
+      pointer-events: none;
+    }
+
     .canvas-host:active { cursor: grabbing; }
 
     :deep(.canvas-host canvas) {
@@ -196,13 +216,15 @@
       position: absolute;
       width: 38px;
       height: 38px;
-      margin: -24px 0 0 -24px;
+      margin: 0;
       padding: 0;
       border: 0;
       border-radius: 50%;
       outline: none;
       background: transparent;
       pointer-events: auto;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
     }
 
     :deep(.marker-button:focus-visible) {
@@ -311,13 +333,111 @@
       :deep(.marker-button) {
         width: 34px;
         height: 34px;
-        margin: -17px 0 0 -17px;
       }
 
       .ring-toggle {
         bottom: 10px;
         right: 10px;
       }
+    }
+
+    .marker-fan {
+        position: fixed;
+        inset: 0;
+        z-index: 3100;
+        pointer-events: none;
+    }
+
+    .marker-fan__label {
+        position: fixed;
+        pointer-events: none;
+        transform: translateX(-50%);
+        font: 600 13px/1.2 'Inria Serif', Georgia, serif;
+        white-space: nowrap;
+        color: #654b35;
+        text-shadow: 0 1px 3px rgb(235 218 190 / 60%);
+    }
+
+    .marker-fan__dot {
+        position: fixed;
+        z-index: 2;
+        display: grid;
+        place-items: center;
+        width: var(--fan-hit);
+        height: var(--fan-hit);
+        margin: calc(var(--fan-hit) * -0.5);
+        padding: 0;
+        border: 0;
+        border-radius: 50%;
+        background: transparent;
+        cursor: pointer;
+        pointer-events: auto;
+    }
+
+    .marker-fan__dot:not(:disabled)::after {
+        box-sizing: border-box;
+        width: max(1px, calc(min(20px, 92%) - 2px));
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background:
+            radial-gradient(ellipse at 30% 0%, rgb(255 250 234 / 65%), transparent 56%),
+            radial-gradient(circle at 50% 46%, transparent 50%, rgb(255 246 222 / 28%) 100%);
+        box-shadow:
+            inset 0 1px 2px rgb(255 253 244 / 60%),
+            inset 0 -2px 3px rgb(108 77 41 / 15%),
+            0 2px 5px rgb(78 54 31 / 20%);
+        transition: box-shadow 160ms ease;
+        pointer-events: none;
+        content: '';
+    }
+
+    .marker-fan__dot:hover:not(:disabled)::after {
+        box-shadow:
+            inset 0 1px 3px rgb(255 253 244 / 85%),
+            inset 0 -2px 3px rgb(108 77 41 / 17%),
+            0 2px 6px rgb(78 54 31 / 27%);
+    }
+
+    .marker-fan__dot:hover,
+    .marker-fan__dot:focus-visible {
+        z-index: 3;
+    }
+
+    .marker-fan__dot:focus-visible {
+        outline: 1px solid #785528;
+        outline-offset: -3px;
+    }
+
+    .marker-fan__tip {
+        position: fixed;
+        visibility: hidden;
+        box-sizing: border-box;
+        width: max-content;
+        max-width: min(160px, calc(100vw - 16px));
+        padding: 4px 7px;
+        border: 1px solid #cdbda6;
+        border-radius: 4px;
+        background: #f6eddf;
+        box-shadow: 0 2px 8px rgb(65 43 20 / 12%);
+        color: #4b4034;
+        font: 12px/1.25 'Inria Serif', Georgia, serif;
+        text-align: left;
+        overflow-wrap: anywhere;
+        pointer-events: none;
+    }
+
+    .marker-fan__tip strong,
+    .marker-fan__tip small {
+        display: block;
+    }
+
+    .marker-fan__tip small {
+        color: #806d59;
+    }
+
+    .marker-fan__dot:hover .marker-fan__tip,
+    .marker-fan__dot:focus-visible .marker-fan__tip {
+        visibility: visible;
     }
 </style>
 
@@ -326,6 +446,9 @@
     <div class="globe-stage">
       <div ref="canvasHostRef" class="canvas-host"></div>
       <div ref="markerLayerRef" class="marker-layer" aria-label="Architecture location buttons"></div>
+      <div v-if="hoveredCountryName" class="country-hover-name" :style="countryLabelStyle">
+        {{ hoveredCountryName }}
+      </div>
       <div ref="loadStatusRef" class="load-status" aria-live="polite">Loading geographic archive…</div>
     </div>
     <div class="globe-actions">
@@ -353,6 +476,47 @@
     
     <!-- Vue renders the existing card outside the clipped canvas container. -->
     <Teleport to="body">
+     <div
+          v-if="markerChooser"
+          ref="markerChooserRef"
+          class="marker-fan"
+          role="group"
+          aria-label="Choose a nearby building"
+          @keydown.esc.stop.prevent="closeMarkerChooser"
+      >
+          <template v-if="markerChooser.ready">
+              <span class="marker-fan__label" :style="markerChooser.labelStyle" aria-hidden="true">
+                  Choose a building
+              </span>
+          </template>
+          <button
+              v-for="option in markerChooser.options"
+              :key="option.building.id"
+              type="button"
+              class="marker-fan__dot"
+              :disabled="!markerChooser.ready"
+              :style="{
+                  left: `${option.x}px`,
+                  top: `${option.y}px`,
+                  '--fan-hit': `${option.hitSize}px`,
+              }"
+              :aria-label="option.building.name"
+              @click="confirmMarkerChoice(option.building.id)"
+          >
+              <span
+                  class="marker-fan__tip"
+                  :style="{
+                      left: `${Math.max(8, Math.min(option.x + 14, markerChooser.viewportWidth - 168))}px`,
+                      top: `${option.y < 56 ? option.y + 16 : option.y - 42}px`,
+                  }"
+                  aria-hidden="true"
+              >
+                  <strong>{{ option.building.name }}</strong>
+                  <small v-if="option.building.year != null">{{ option.building.year }}</small>
+              </span>
+          </button>
+      </div>
+
       <div
         v-if="selectedCardBuildings.length"
         class="small-arch-cards-layer"
@@ -378,10 +542,11 @@
 </template>
 
 <script setup>
-    import { onBeforeUnmount, onMounted, ref, watch } from 'vue'
+    import { onBeforeUnmount, onMounted, ref, watch, nextTick} from 'vue'
     import SmallArchCard from '../basicArchCard/smallArchCard.vue'
     import * as THREE from 'three'
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+    import { createCountryHover } from './countryHover'
     import { Line2 } from 'three/addons/lines/Line2.js'
     import { LineMaterial } from 'three/addons/lines/LineMaterial.js'
     import { LineGeometry } from 'three/addons/lines/LineGeometry.js'
@@ -426,6 +591,21 @@
     const selectedCardBuildings = ref([])
     const ringPreference = useMapRingPreferenceStore()
     const { showRings } = storeToRefs(ringPreference)
+    const hoveredCountryName = ref('')
+    const countryLabelStyle = ref({})
+    const markerChooser = ref(null)
+    const markerChooserRef = ref(null)
+    let chooseMarkerFromList = () => {}
+
+    function closeMarkerChooser() {
+        markerChooser.value = null
+        canvasHostRef.value?.querySelector('canvas')?.focus()
+    }
+
+    function confirmMarkerChoice(id) {
+        closeMarkerChooser()
+        chooseMarkerFromList(id)
+    }
 
     let applyRingVisibility = () => {}
     watch(showRings,() => applyRingVisibility(), { flush: 'sync' },)
@@ -518,9 +698,9 @@
 
     // These files exist directly under public/textures/globe (no pbr subfolder).
     const PBR_TEXTURES = {
-      albedo: '/textures/globe/white_plaster_02_diff_2k.jpg',
-      surfaceHeight: '/textures/globe/white_plaster_02_disp_2k.png',
-      roughness: '/textures/globe/white_plaster_02_rough_2k.jpg',
+      albedo: '/textures/globe/white_plaster_02_diff_1536.jpg',
+      surfaceHeight: '/textures/globe/white_plaster_02_disp_1k.png',
+      roughness: '/textures/globe/white_plaster_02_rough_1k.jpg',
     }
 
     const canvasHost = canvasHostRef.value
@@ -585,9 +765,8 @@
     const globeSystem = new THREE.Group()
     const oceanSystem = new THREE.Group()
     const landSystem = new THREE.Group()
-    const routeSystem = new THREE.Group()
     const markerSystem = new THREE.Group()
-    globeSystem.add(oceanSystem, landSystem, routeSystem, markerSystem)
+    globeSystem.add(oceanSystem, landSystem, markerSystem)
     scene.add(orbitSystem, globeSystem)
     applyRingVisibility = () => {
       orbitSystem.visible = globeSystem.visible && showRings.value
@@ -654,25 +833,32 @@
     }
 
     loadingManager.onError = (url) => {
-      textureLoadFailed = true
+      if (Object.values(TEXTURES).includes(url)) {
+          textureLoadFailed = true
+      }
       if (!disposed) loadStatus.textContent = `Unable to load globe texture: ${url}`
       console.error(`Unable to load globe texture: ${url}`)
     }
 
     loadingManager.onLoad = () => {
-      if (disposed || textureLoadFailed) return
-      globeSystem.visible = true
-      applyRingVisibility()
-      loadStatus.textContent = 'Globe textures loaded'
+        if (disposed || textureLoadFailed) return
+
+        globeSystem.visible = true
+        applyRingVisibility()
+        loadStatus.textContent = 'Globe ready'
     }
 
     const loadedTextures = new Set()
 
     function loadDataTexture(
       url,
-      { tiled = false, colorSpace = THREE.NoColorSpace } = {},
+      {
+        tiled = false,
+        colorSpace = THREE.NoColorSpace,
+        onLoad,
+      } = {},
     ) {
-      const texture = textureLoader.load(url)
+      const texture = textureLoader.load(url, onLoad)
       loadedTextures.add(texture)
 
       texture.colorSpace = colorSpace
@@ -697,88 +883,38 @@
       return texture
     }
 
-    function softenAlbedoTexture(texture, {
-      brightness = 1.28,
-      contrast = 0.42,
-      tint = new THREE.Color(0xf2dec0),
-    } = {}) {
-      texture.onUpdate = () => {
-        const image = texture.image
-        if (!image) return
-
-        const canvas = document.createElement('canvas')
-        canvas.width = image.width
-        canvas.height = image.height
-
-        const ctx = canvas.getContext('2d')
-        ctx.drawImage(image, 0, 0)
-
-        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
-        const data = imageData.data
-
-        for (let i = 0; i < data.length; i += 4) {
-          let r = data[i] / 255
-          let g = data[i + 1] / 255
-          let b = data[i + 2] / 255
-
-          // lower contrast around mid-gray
-          r = 0.5 + (r - 0.5) * contrast
-          g = 0.5 + (g - 0.5) * contrast
-          b = 0.5 + (b - 0.5) * contrast
-
-          // brighten
-          r *= brightness
-          g *= brightness
-          b *= brightness
-
-          // warm tint
-          r = r * 0.001 + tint.r * 0.999
-          g = g * 0.001 + tint.g * 0.999
-          b = b * 0.001 + tint.b * 0.999
-
-          data[i] = Math.min(255, r * 255)
-          data[i + 1] = Math.min(255, g * 255)
-          data[i + 2] = Math.min(255, b * 255)
-        }
-
-        ctx.putImageData(imageData, 0, 0)
-
-        texture.image = canvas
-        texture.needsUpdate = true
-      }
-    }
-
-
-
     const terrainTexture = loadDataTexture(TEXTURES.terrain)
     const landMaskTexture = loadDataTexture(TEXTURES.landMask)
     const bordersTexture = loadDataTexture(TEXTURES.borders)
     const riversTexture = loadDataTexture(TEXTURES.rivers)
 
-    // Loaded once, then shared by the land and ocean materials; no normal map.
-    const plasterAlbedoTexture = loadDataTexture(PBR_TEXTURES.albedo, {
-      tiled: true,
-      colorSpace: THREE.SRGBColorSpace,
-    })
+    function loadPlasterTextures() {
+        function loadPlasterMap(name, url, colorSpace = THREE.NoColorSpace) {
+            loadDataTexture(url, {
+                tiled: true,
+                colorSpace,
+                onLoad(texture) {
+                    if (disposed) return
 
-    softenAlbedoTexture(plasterAlbedoTexture, {
-      brightness: 1.8,
-      contrast: 0.08,
-      tint: new THREE.Color(0xffffff),
-    })
+                    landMaterial[name] = texture
+                    oceanMaterial[name] = texture
+                    landMaterial.needsUpdate = true
+                    oceanMaterial.needsUpdate = true
+                },
+            })
+        }
 
-    const plasterBumpTexture = loadDataTexture(PBR_TEXTURES.surfaceHeight, {
-      tiled: true,
-    })
+        if (USE_PLASTER_ALBEDO) {
+            loadPlasterMap('map', PBR_TEXTURES.albedo, THREE.SRGBColorSpace)
+        }
 
-    const plasterRoughnessTexture = loadDataTexture(PBR_TEXTURES.roughness, {
-      tiled: true,
-    })
+        loadPlasterMap('bumpMap', PBR_TEXTURES.surfaceHeight)
+        loadPlasterMap('roughnessMap', PBR_TEXTURES.roughness)
+    }
 
     const oceanGeometry = new THREE.SphereGeometry(GLOBE_RADIUS, 192, 96)
     const oceanMaterial = new THREE.MeshStandardMaterial({
       color: OCEAN_COLOR,
-      map: USE_PLASTER_ALBEDO ? plasterAlbedoTexture : null,
 
       roughness: 1.0,
       metalness: 0,
@@ -786,10 +922,8 @@
       emissive: LAND_COLOR,
       emissiveIntensity: 0.008,
 
-      bumpMap: plasterBumpTexture,
       bumpScale: OCEAN_PLASTER_BUMP_SCALE,
 
-      roughnessMap: plasterRoughnessTexture,
     })
 
     const oceanMesh = new THREE.Mesh(oceanGeometry, oceanMaterial)
@@ -835,7 +969,6 @@
 
     const landMaterial = new THREE.MeshStandardMaterial({
       color: LAND_COLOR,
-      map: USE_PLASTER_ALBEDO ? plasterAlbedoTexture : null,
 
       roughness: 1.0,
       metalness: 0,
@@ -847,10 +980,7 @@
       displacementScale: TERRAIN_DISPLACEMENT_SCALE,
       displacementBias: 0,
 
-      bumpMap: plasterBumpTexture,
       bumpScale: LAND_PLASTER_BUMP_SCALE,
-
-      roughnessMap: plasterRoughnessTexture,
 
       polygonOffset: true,
       polygonOffsetFactor: -1,
@@ -861,6 +991,9 @@
     landMesh.receiveShadow = true
     landMesh.renderOrder = 2
     landSystem.add(landMesh)
+    landMaterial.color.multiplyScalar(1.06)
+    oceanMaterial.color.multiplyScalar(1.06)
+    loadPlasterTextures()
 
     const bordersMaterial = new THREE.MeshStandardMaterial({
       color: PALETTE.border,
@@ -978,7 +1111,6 @@
        ------------------------------------------------------------------ */
 
     const markerRecords = new Map()
-    const markerHitTargets = []
     const selectedMarkerIds = new Set()
     let tooltipSerial = 0
     const shouldWarnAboutBuildings = import.meta.env?.DEV === true
@@ -1006,16 +1138,9 @@
       stemLength + stemSurfaceInset,
       7,
     )
-    const hitGeometry = new THREE.SphereGeometry(0.078, 12, 10)
-
-    const hitMaterial = new THREE.MeshBasicMaterial({
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      colorWrite: false,
-    })
 
     const markerVisualCache = new Map()
+    const dimmedMarkerMaterials = new Map()
 
     // Reusable marker appearance. All three halo materials are shared per style;
     // the two new outer layers are intentionally much lighter than the inner one.
@@ -1056,6 +1181,7 @@
           return new THREE.ShaderMaterial({
             uniforms: {
               haloColour: { value: new THREE.Color(layerSettings.colour) },
+              markerOpacity: { value: 1 },
               layerMode: { value: layerSettings.mode },
               layerOpacity: { value: layerSettings.opacity },
               selectedStrength: {
@@ -1071,6 +1197,7 @@
             `,
             fragmentShader: `
               uniform vec3 haloColour;
+              uniform float markerOpacity;
               uniform float layerMode;
               uniform float layerOpacity;
               uniform float selectedStrength;
@@ -1106,7 +1233,7 @@
                   ? innerGradient(d)
                   : (layerMode < 1.5 ? middleGradient(d) : outerGradient(d));
                 float alpha = gradient * layerOpacity * selectedStrength;
-                gl_FragColor = vec4(haloColour, min(alpha, 0.70));
+                gl_FragColor = vec4(haloColour, min(alpha, 0.70) * markerOpacity);
                 #include <colorspace_fragment>
               }
             `,
@@ -1123,6 +1250,7 @@
         const core = new THREE.ShaderMaterial({
           uniforms: {
             coreLightest: { value: new THREE.Color(colours.coreLightest) },
+            markerOpacity: { value: 1 },
             coreLight: { value: new THREE.Color(colours.coreLight) },
             coreMid: { value: new THREE.Color(colours.coreMid) },
             coreDark: { value: new THREE.Color(colours.coreDark) },
@@ -1137,6 +1265,7 @@
           `,
           fragmentShader: `
             uniform vec3 coreLightest;
+            uniform float markerOpacity;
             uniform vec3 coreLight;
             uniform vec3 coreMid;
             uniform vec3 coreDark;
@@ -1163,7 +1292,7 @@
               vec3 colour = coreGradient(d);
               float edge = pow(1.0 - max(vViewNormal.z, 0.0), 2.0);
               colour = mix(colour, coreDeep, edge * 0.16);
-              gl_FragColor = vec4(colour, 1.0);
+              gl_FragColor = vec4(colour, markerOpacity);
               #include <colorspace_fragment>
             }
           `,
@@ -1195,14 +1324,34 @@
       return selected ? visual.active : visual.normal
     }
 
+    function getDimmedMarkerMaterial(material) {
+      if (!dimmedMarkerMaterials.has(material)) {
+        const dimmed = material.clone()
+        dimmed.transparent = true
+        dimmed.depthWrite = false
+        if (dimmed.uniforms?.markerOpacity) {
+          dimmed.uniforms.markerOpacity.value = 0.28
+        } else {
+          dimmed.opacity = 0.28
+        }
+        dimmedMarkerMaterials.set(material, dimmed)
+      }
+
+      return dimmedMarkerMaterials.get(material)
+    }
+
     function applyMarkerVisual(record, style, selected) {
       const visual = getMarkerVisual(style, selected)
-      if (record.visual === visual) return
-      record.pin.material = visual.core
-      record.stem.material = visual.stem
-      record.haloInner.material = visual.haloInner
-      record.haloMiddle.material = visual.haloMiddle
-      record.haloOuter.material = visual.haloOuter
+      const dimmed = Boolean(markerChooser.value)
+      const core = dimmed ? getDimmedMarkerMaterial(visual.core) : visual.core
+      if (record.visual === visual && record.pin.material === core) return
+
+      record.pin.material = core
+      record.pin.castShadow = !dimmed
+      record.stem.material = dimmed ? getDimmedMarkerMaterial(visual.stem) : visual.stem
+      record.haloInner.material = dimmed ? getDimmedMarkerMaterial(visual.haloInner) : visual.haloInner
+      record.haloMiddle.material = dimmed ? getDimmedMarkerMaterial(visual.haloMiddle) : visual.haloMiddle
+      record.haloOuter.material = dimmed ? getDimmedMarkerMaterial(visual.haloOuter) : visual.haloOuter
       record.visual = visual
     }
 
@@ -1361,12 +1510,6 @@
       pin.castShadow = true
       group.add(pin)
 
-      const hit = new THREE.Mesh(hitGeometry, hitMaterial)
-      hit.position.copy(pin.position)
-      hit.userData.markerId = building.id
-      group.add(hit)
-      markerHitTargets.push(hit)
-
       const button = document.createElement('button')
       const tooltipParts = createMarkerTooltip(building)
       button.className = 'marker-button'
@@ -1385,7 +1528,6 @@
         haloOuter,
         stem,
         pin,
-        hit,
         button,
         ...tooltipParts,
         visual,
@@ -1394,38 +1536,15 @@
         hovered: false,
         focused: false,
         hoverAmount: 0,
-        hoverLeaveTimer: 0,
         pinOffset,
         stemBasePosition: (stemLength - stemSurfaceInset) * 0.5,
       }
 
       record.handleClick = () => selectMarker(building.id)
-      record.handlePointerEnter = (event) => {
-        if (event.pointerType === 'touch') return
-
-        window.clearTimeout(record.hoverLeaveTimer)
-        setMarkerHoverState(record, 'hovered', true)
-
-        window.clearTimeout(autoRotateTimer)
-        controls.autoRotate = false
-      }
-      record.handlePointerLeave = () => {
-        window.clearTimeout(record.hoverLeaveTimer)
-
-        record.hoverLeaveTimer = window.setTimeout(() => {
-          setMarkerHoverState(record, 'hovered', false)
-
-          if (!reducedMotion && !controlsInteracting) {
-            resumeAutoRotationLater()
-          }
-        }, 100)
-      }
       record.handleFocus = () => setMarkerHoverState(record, 'focused', true)
       record.handleBlur = () => setMarkerHoverState(record, 'focused', false)
 
       button.addEventListener('click', record.handleClick)
-      button.addEventListener('pointerenter', record.handlePointerEnter)
-      button.addEventListener('pointerleave', record.handlePointerLeave)
       button.addEventListener('focus', record.handleFocus)
       button.addEventListener('blur', record.handleBlur)
       markerRecords.set(building.id, record)
@@ -1440,7 +1559,6 @@
       }
 
       record.building = building
-      record.hit.userData.markerId = building.id
       record.button.setAttribute('aria-label', `Select ${building.name}`)
       updateMarkerTooltip(record, building)
       record.selected = selectedMarkerIds.has(building.id)
@@ -1453,16 +1571,11 @@
       if (!record) return
 
       record.button.removeEventListener('click', record.handleClick)
-      record.button.removeEventListener('pointerenter', record.handlePointerEnter)
-      record.button.removeEventListener('pointerleave', record.handlePointerLeave)
       record.button.removeEventListener('focus', record.handleFocus)
       record.button.removeEventListener('blur', record.handleBlur)
       record.button.remove()
       record.tooltip.remove()
       markerSystem.remove(record.group)
-
-      const hitIndex = markerHitTargets.indexOf(record.hit)
-      if (hitIndex !== -1) markerHitTargets.splice(hitIndex, 1)
 
       // Marker meshes use shared geometry and per-style cached materials.
       record.group.clear()
@@ -1470,6 +1583,7 @@
     }
 
     function syncBuildingMarkers(buildings) {
+      markerChooser.value = null
       const nextBuildings = normalizeBuildings(buildings)
       const removedSelectedBuildings = []
 
@@ -1807,37 +1921,385 @@
        Picking, animation and responsive framing
        ------------------------------------------------------------------ */
 
-    const raycaster = new THREE.Raycaster()
-    const pointer = new THREE.Vector2()
-    const pointerDown = new THREE.Vector2()
+    const markerStage = canvasHost.parentElement
+    const markerEvents = new AbortController()
+    const { signal } = markerEvents
+    const countryHover = createCountryHover({
+        canvas: renderer.domElement,
+        camera,
+        land: landMesh,
+        radius: GLOBE_RADIUS + LAND_BASE_OFFSET,
+        signal,
+        onName: (name) => { hoveredCountryName.value = name },
+    })
+    let pointerStart = null
+    let hoveredMarker = null
 
-    function onPointerDown(event) {
-      pointerDown.set(event.clientX, event.clientY)
+    let floatingRing = null
+    let floatingPins = []
+    let floatingStem = null
+    let ringElapsed = 0
+    const ringProjection = new THREE.Vector3()
+
+    watch(markerChooser, (chooser) => {
+        if (chooser) {
+            window.clearTimeout(autoRotateTimer)
+            controls.autoRotate = false
+        } else {
+            clearFloatingRing()
+            syncAutoRotationWithCards()
+        }
+
+        for (const record of markerRecords.values()) {
+            applyMarkerVisual(record, record.building.style, record.selected)
+        }
+    }, { flush: 'sync' })
+
+    function markersNearPointer(event) {
+        const radius = event.pointerType === 'touch' ? 23 : 18
+        const candidates = []
+
+        for (const record of markerRecords.values()) {
+            if (record.button.hidden || !record.screenPosition) continue
+
+            const { x, y } = record.screenPosition
+            const distance = Math.hypot(event.clientX - x, event.clientY - y)
+
+            if (distance <= radius) {
+                candidates.push({ record, distance })
+            }
+        }
+
+        return candidates.sort((a, b) => a.distance - b.distance)
     }
 
-    function onPointerUp(event) {
-      const release = new THREE.Vector2(event.clientX, event.clientY)
-      if (pointerDown.distanceTo(release) > 5) return
+    function setHoveredMarker(record) {
+        if (record === hoveredMarker) return
 
-      const rect = renderer.domElement.getBoundingClientRect()
-      pointer.x = ((event.clientX - rect.left) / rect.width) * 2 - 1
-      pointer.y = -((event.clientY - rect.top) / rect.height) * 2 + 1
+        if (hoveredMarker) {
+            setMarkerHoverState(hoveredMarker, 'hovered', false)
+        }
+        hoveredMarker = record
 
-      raycaster.setFromCamera(pointer, camera)
-
-      const first = raycaster.intersectObjects([
-        ...markerHitTargets,
-        landMesh,
-        oceanMesh,
-      ])[0]?.object
-
-      if (first?.userData.markerId !== undefined) {
-        selectMarker(first.userData.markerId)
-      }
+        if (record) {
+            setMarkerHoverState(record, 'hovered', true)
+            window.clearTimeout(autoRotateTimer)
+            controls.autoRotate = false
+        } else if (!controlsInteracting) {
+            resumeAutoRotationLater()
+        }
     }
 
-    renderer.domElement.addEventListener('pointerdown', onPointerDown)
-    renderer.domElement.addEventListener('pointerup', onPointerUp)
+    function pointerMoved(event) {
+        return Math.hypot(
+            event.clientX - pointerStart.x,
+            event.clientY - pointerStart.y,
+        ) > 5
+    }
+
+    function onMarkerPointerDown(event) {
+        countryHover.clear()
+        pointerStart = event.isPrimary && event.button === 0
+            ? { id: event.pointerId, x: event.clientX, y: event.clientY }
+            : null
+    }
+
+    function positionCountryLabel(event) {
+        const { left, top, width } = markerStage.getBoundingClientRect()
+        const x = event.clientX - left
+        const y = event.clientY - top
+        const placeLeft = x > width / 2
+        const placeBelow = y < 72
+        countryLabelStyle.value = {
+            left: `${x + (placeLeft ? -12 : 12)}px`,
+            top: `${y + (placeBelow ? 12 : -9)}px`,
+            transform: `translate(${placeLeft ? '-100%' : '0'}, ${placeBelow ? '0' : '-100%'})`,
+        }
+    }
+
+    function onMarkerPointerMove(event) {
+        countryHover.move(event)
+        if (event.pointerType !== 'touch' && !event.buttons && !markerChooser.value) {
+            positionCountryLabel(event)
+        }
+        if (pointerStart?.id === event.pointerId && pointerMoved(event)) {
+            pointerStart = null
+        }
+
+        if (event.pointerType === 'touch' || event.buttons || markerChooser.value) {
+            setHoveredMarker(null)
+            return
+        }
+
+        const nearest = markersNearPointer(event)[0]
+        const current = hoveredMarker
+
+        if (
+            current?.screenPosition &&
+            !current.button.hidden &&
+            markerRecords.get(current.building.id) === current
+        ) {
+            const { x, y } = current.screenPosition
+            const currentDistance = Math.hypot(event.clientX - x, event.clientY - y)
+
+            if (
+                currentDistance <= 22 &&
+                (!nearest ||
+                    nearest.record === current ||
+                    nearest.distance + 5 >= currentDistance)
+            ) {
+                return
+            }
+        }
+
+        setHoveredMarker(nearest?.record ?? null)
+    }
+
+    function createFloatingRing(records, first) {
+        const bounds = renderer.domElement.getBoundingClientRect()
+        const anchor = first.pin.getWorldPosition(new THREE.Vector3())
+        const anchorNdc = anchor.clone().project(camera)
+        const normal = first.group.getWorldPosition(new THREE.Vector3()).normalize()
+        const towardCamera = camera.getWorldDirection(new THREE.Vector3()).negate()
+        const width = window.innerWidth
+        const height = window.innerHeight
+
+        const columns = Math.min(3, records.length)
+        const rows = Math.ceil(records.length / columns)
+        const gapX = 30
+        const gapY = 28
+        const stagger = rows > 1 ? 4 : 0
+        const halfWidth = (columns - 1) * gapX / 2 + stagger
+        const halfHeight = (rows - 1) * gapY / 2
+        const scale = Math.min(
+            1,
+            Math.max(1, width - 48) / Math.max(1, halfWidth * 2),
+            Math.max(1, height - 106) / Math.max(1, halfHeight * 2),
+        )
+
+        const hitSize = 26 * scale
+        const clearanceRadius = GLOBE_RADIUS + TERRAIN_DISPLACEMENT_SCALE + 0.06
+
+        const stem = first.stem.clone()
+        stem.material = first.visual.stem
+        first.stem.getWorldQuaternion(stem.quaternion)
+        first.stem.getWorldScale(stem.scale)
+        stem.scale.x *= 2
+        stem.scale.y *= 1.3
+        stem.scale.z *= 2
+
+        const geometryLength = stemLength + stemSurfaceInset
+        const startLength = geometryLength * stem.scale.y
+        const length = (geometryLength + HOVER_STEM_EXTENSION) * stem.scale.y / first.stem.scale.y
+
+        const direction = new THREE.Vector3(0, 1, 0).applyQuaternion(stem.quaternion)
+        const origin = first.stem.localToWorld(new THREE.Vector3(0, -geometryLength / 2, 0))
+        stem.position.copy(origin).addScaledVector(direction, startLength / 2)
+
+        const tip = origin.clone().addScaledVector(direction, length).project(camera)
+        const ground = first.group.getWorldPosition(new THREE.Vector3()).project(camera)
+        const tipX = bounds.left + (tip.x + 1) * bounds.width / 2
+        const tipY = bounds.top + (1 - tip.y) * bounds.height / 2
+        const groundY = bounds.top + (1 - ground.y) * bounds.height / 2
+
+        const centerX = THREE.MathUtils.clamp(
+            tipX,
+            24 + halfWidth * scale,
+            width - 24 - halfWidth * scale,
+        )
+
+        const outerHalfHeight = halfHeight * scale + hitSize / 2
+        const gap = 10
+        const minCenterY = 52 + halfHeight * scale
+        const maxCenterY = height - 44 - halfHeight * scale
+        const aboveY = Math.min(tipY, groundY) - outerHalfHeight - gap
+        const belowY = Math.max(tipY, groundY) + outerHalfHeight + gap + 20
+
+        const centerY = THREE.MathUtils.clamp(
+            aboveY >= minCenterY ? aboveY : belowY,
+            minCenterY,
+            maxCenterY,
+        )
+
+        floatingRing = new THREE.Group()
+        scene.add(floatingRing)
+        floatingRing.add(stem)
+        ringElapsed = 0
+        floatingStem = { stem, origin, direction, length, startLength, geometryLength }
+
+        floatingPins = records.map((record, index) => {
+            const fraction = index / (records.length - 1)
+            const row = Math.floor(index / columns)
+            const column = index % columns
+            const rowCount = Math.min(columns, records.length - row * columns)
+            const rowShift = row % 2 === 0 ? -stagger : stagger
+            const x = centerX + ((column - (rowCount - 1) / 2) * gapX + rowShift) * scale
+            const y = centerY + (row - (rows - 1) / 2) * gapY * scale
+
+            const start = record.pin.getWorldPosition(new THREE.Vector3())
+            const lifted = start.clone().addScaledVector(normal, 0.1)
+            const target = new THREE.Vector3(
+                ((x - bounds.left) / bounds.width) * 2 - 1,
+                1 - ((y - bounds.top) / bounds.height) * 2,
+                anchorNdc.z,
+            ).unproject(camera)
+
+            // Give the floating markers depth while keeping them above the terrain.
+            const depth = target.dot(towardCamera)
+            const lateralSquared = Math.max(0, target.lengthSq() - depth * depth)
+            const front = Math.sqrt(
+                Math.max(0, clearanceRadius ** 2 - lateralSquared),
+            )
+            target.addScaledVector(
+                towardCamera,
+                Math.max(depth + 0.12 + 0.1 * fraction, front) - depth,
+            )
+
+            // Clones share the original marker geometry and materials.
+            const mesh = new THREE.Group()
+            const core = record.pin.clone()
+            const halo = record.halo.clone(true)
+
+            core.position.set(0, 0, 0)
+            core.scale.setScalar(1)
+            core.castShadow = false
+            halo.position.set(0, 0, 0)
+            halo.scale.setScalar(1)
+
+            mesh.add(halo, core)
+            const baseScale = record.group.getWorldScale(new THREE.Vector3()).x
+            mesh.scale.setScalar(baseScale)
+            mesh.position.copy(start)
+            floatingRing.add(mesh)
+
+            record.group.visible = false
+            record.button.disabled = true
+            record.tooltip.hidden = true
+
+            return { record, mesh, core, start, lifted, target, baseScale }
+        })
+
+        return {
+            ready: false,
+            labelStyle: {
+                left: `${THREE.MathUtils.clamp(centerX, 68, width - 68)}px`,
+                top: `${centerY - halfHeight * scale - hitSize / 2 - 19}px`,
+            },
+            viewportWidth: width,
+            options: records.map(record => ({
+                building: record.building,
+                x: record.screenPosition.x,
+                y: record.screenPosition.y,
+                hitSize,
+            })),
+        }
+    }
+
+    function clearFloatingRing() {
+        for (const { record } of floatingPins) {
+            record.group.visible = true
+        }
+
+        floatingPins = []
+        floatingStem = null
+        floatingRing?.removeFromParent()
+        floatingRing = null
+    }
+
+    function updateFloatingRing(delta) {
+        const chooser = markerChooser.value
+        if (!chooser || chooser.ready || !floatingRing) return
+
+        const bounds = renderer.domElement.getBoundingClientRect()
+        ringElapsed += delta
+
+        const progress = reducedMotion ? 1 : Math.min(1, ringElapsed / 0.32)
+        const lift = THREE.MathUtils.smoothstep(progress, 0, 0.3)
+        const spread = THREE.MathUtils.smoothstep(progress, 0.3, 1)
+        const { stem, origin, direction, length, startLength, geometryLength } = floatingStem
+        const currentLength = THREE.MathUtils.lerp(startLength, length, spread)
+        stem.scale.y = currentLength / geometryLength
+        stem.position.copy(origin).addScaledVector(direction, currentLength / 2)
+
+        // Convert the extra 1.5 CSS px of sphere diameter to world units.
+        const worldUnitsPerPixel = (camera.top - camera.bottom) / (bounds.height * camera.zoom)
+        const extraCoreScale = (1.8 * worldUnitsPerPixel) / (2 * pinRadius)
+
+        floatingPins.forEach(({ mesh, core, start, lifted, target, baseScale }, index) => {
+            const meshScale = baseScale * (1 + 0.35 * spread)
+            mesh.scale.setScalar(meshScale)
+            core.scale.setScalar(1 + (extraCoreScale / meshScale) * spread)
+            mesh.position
+                .lerpVectors(start, lifted, lift)
+                .lerp(target, spread)
+
+            ringProjection.copy(mesh.position).project(camera)
+
+            const option = chooser.options[index]
+            option.x = bounds.left + (ringProjection.x + 1) * bounds.width / 2
+            option.y = bounds.top + (1 - ringProjection.y) * bounds.height / 2
+        })
+
+        if (progress === 1) {
+            chooser.ready = true
+
+            nextTick(() => {
+                if (markerChooser.value === chooser) {
+                    markerChooserRef.value?.querySelector('.marker-fan__dot')?.focus()
+                }
+            })
+        }
+    }
+
+    function onMarkerPointerUp(event) {
+        if (pointerStart?.id !== event.pointerId) return
+
+        const moved = pointerMoved(event)
+        pointerStart = null
+        if (moved) return
+
+        const nearest = markersNearPointer(event)
+        if (!nearest.length) return
+
+        const first = nearest[0].record
+        const nearby = nearest.filter(({ record }) => Math.hypot(
+            record.screenPosition.x - first.screenPosition.x,
+            record.screenPosition.y - first.screenPosition.y,
+        ) <= 7)
+
+        if (nearby.length === 1) {
+            selectMarker(first.building.id)
+            return
+        }
+
+        setHoveredMarker(null)
+
+        markerChooser.value = createFloatingRing(
+            nearby.map(({ record }) => record),
+            first,
+        )
+    }
+
+    markerStage.addEventListener('pointerdown', onMarkerPointerDown, { signal })
+    markerStage.addEventListener('pointermove', onMarkerPointerMove, { signal })
+    markerStage.addEventListener('pointerup', onMarkerPointerUp, { signal })
+    markerStage.addEventListener('pointerleave', () => {
+        setHoveredMarker(null)
+        countryHover.clear()
+    }, { signal })
+    markerStage.addEventListener('pointercancel', () => {
+        pointerStart = null
+        setHoveredMarker(null)
+        countryHover.clear()
+    }, { signal })
+
+    document.addEventListener('pointerdown', (event) => {
+        if (!markerChooserRef.value?.contains(event.target)) {
+            markerChooser.value = null
+        }
+    }, { capture: true, signal })
+
+    chooseMarkerFromList = selectMarker
 
     function pauseAutoRotation() {
       controlsInteracting = true
@@ -1848,11 +2310,12 @@
     function resumeAutoRotationLater() {
       controlsInteracting = false
       window.clearTimeout(autoRotateTimer)
-      if (reducedMotion || selectedMarkerIds.size > 0) return
+      if (markerChooser.value || reducedMotion || selectedMarkerIds.size > 0) return
       autoRotateTimer = window.setTimeout(() => {
         if (
           !reducedMotion &&
           !controlsInteracting &&
+          !markerChooser.value &&
           selectedMarkerIds.size === 0
         ) {
           controls.autoRotate = true
@@ -1860,7 +2323,59 @@
       }, AUTO_ROTATE_RESUME_DELAY)
     }
 
-    controls.addEventListener('start', pauseAutoRotation)
+    const zoomSurface = canvasHost.parentElement
+    let wheelZoomTarget = null
+
+    function onGlobeWheel(event) {
+      markerChooser.value = null
+      event.preventDefault()
+      event.stopPropagation()
+
+      if (!controls.enabled || !controls.enableZoom || controlsInteracting) return
+
+      const deltaMode = event.deltaMode
+      const unit = deltaMode === 1 ? 16 : deltaMode === 2 ? 100 : 1
+      const step = THREE.MathUtils.clamp(event.deltaY * unit, -100, 100)
+      if (!step) return
+
+      const speed = event.ctrlKey ? 0.004 : 0.0015
+      const current = wheelZoomTarget ?? camera.zoom
+
+      wheelZoomTarget = THREE.MathUtils.clamp(
+          current * Math.exp(-step * speed),
+          controls.minZoom,
+          controls.maxZoom,
+      )
+
+      pauseAutoRotation()
+      resumeAutoRotationLater()
+    }
+
+    function updateWheelZoom(delta) {
+        if (wheelZoomTarget === null) return
+
+        const nextZoom = reducedMotion
+            ? wheelZoomTarget
+            : THREE.MathUtils.damp(camera.zoom, wheelZoomTarget, 18, delta)
+
+        const finished = Math.abs(nextZoom - wheelZoomTarget) < 0.001
+        camera.zoom = finished ? wheelZoomTarget : nextZoom
+        camera.updateProjectionMatrix()
+
+        if (finished) wheelZoomTarget = null
+    }
+
+    function onControlsStart() {
+        wheelZoomTarget = null
+        pauseAutoRotation()
+    }
+
+    zoomSurface.addEventListener('wheel', onGlobeWheel, {
+        capture: true,
+        passive: false,
+    })
+
+    controls.addEventListener('start', onControlsStart)
     controls.addEventListener('end', resumeAutoRotationLater)
 
     function onMotionPreferenceChange(event) {
@@ -1954,8 +2469,7 @@
       camera.getWorldPosition(cameraWorld)
 
       markerRecords.forEach((record) => {
-        projected.set(0, 0, record.pinOffset)
-        record.group.localToWorld(projected)
+        record.pin.getWorldPosition(projected)
         record.group.getWorldPosition(markerWorld)
 
         normalWorld.copy(markerWorld).normalize()
@@ -1967,7 +2481,7 @@
         const onScreen = projected.z > -1 && projected.z < 1
           && Math.abs(projected.x) < 1.04 && Math.abs(projected.y) < 1.04
 
-        record.button.hidden = !(facesCamera && onScreen)
+        record.button.hidden = !(record.group.visible && facesCamera && onScreen)
         record.button.disabled = record.button.hidden
 
         if (record.button.hidden) {
@@ -1978,6 +2492,10 @@
 
         const localX = (projected.x * 0.5 + 0.5) * width
         const localY = (-projected.y * 0.5 + 0.5) * height
+        record.screenPosition = {
+            x: shellRect.left + localX,
+            y: shellRect.top + localY,
+        }
         record.button.style.left = `${localX}px`
         record.button.style.top = `${localY}px`
         positionMarkerTooltip(record, shellRect.left + localX, shellRect.top + localY)
@@ -2004,8 +2522,6 @@
         record.stem.position.z = record.stemBasePosition + extension * 0.5
         record.pin.position.z = record.pinOffset + extension
         record.halo.position.z = record.pinOffset + extension
-        record.hit.position.z = record.pinOffset + extension
-        record.hit.scale.setScalar(1 + record.hoverAmount * 0.18)
 
         let selectedHaloScale = record.selected ? 1.07 : 1
         let selectedPinScale = 1
@@ -2077,6 +2593,7 @@
     }
 
     function resize() {
+      markerChooser.value = null
       const width = Math.max(1, globeShell.clientWidth)
       const height = Math.max(1, globeShell.clientHeight)
       const compact = width <= 820
@@ -2128,11 +2645,17 @@
       previousTime = now
       elapsedTime += delta
 
-      controls.update(delta)
-      updateMarkers(elapsedTime)
-      updateOrbits(delta)
-      updateMarkerButtons()
+      if (!markerChooser.value) {
+          updateWheelZoom(delta)
+          controls.update(delta)
+          updateOrbits(delta)
+      }
 
+      updateMarkers(elapsedTime)
+      updateMarkerButtons()
+      updateFloatingRing(delta)
+      countryHover.update(now, globeSystem.visible && !markerChooser.value
+        && !controlsInteracting && !hoveredMarker && !pointerStart)
       renderer.render(scene, camera)
     }
 
@@ -2169,17 +2692,22 @@
       resizeObserver.disconnect()
       window.removeEventListener('resize', resize)
 
-      renderer.domElement.removeEventListener('pointerdown', onPointerDown)
-      renderer.domElement.removeEventListener('pointerup', onPointerUp)
-
-      controls.removeEventListener('start', pauseAutoRotation)
+      zoomSurface.removeEventListener('wheel', onGlobeWheel, true)
+      controls.removeEventListener('start', onControlsStart)
       controls.removeEventListener('end', resumeAutoRotationLater)
       controls.dispose()
+      markerEvents.abort()
+      countryHover.dispose()
+      markerChooser.value = null
+      clearFloatingRing()
+
+      for (const material of dimmedMarkerMaterials.values()) {
+        material.dispose()
+      }
+      dimmedMarkerMaterials.clear()
 
       markerRecords.forEach((record) => {
         record.button.removeEventListener('click', record.handleClick)
-        record.button.removeEventListener('pointerenter', record.handlePointerEnter)
-        record.button.removeEventListener('pointerleave', record.handlePointerLeave)
         record.button.removeEventListener('focus', record.handleFocus)
         record.button.removeEventListener('blur', record.handleBlur)
         record.tooltip.remove()
@@ -2217,13 +2745,12 @@
       for (const geometry of [
         pinGeometry,
         stemGeometry,
-        hitGeometry,
       ]) {
         if (disposedGeometries.has(geometry)) continue
         disposedGeometries.add(geometry)
         geometry.dispose()
       }
-      const markerMaterials = [hitMaterial]
+      const markerMaterials = []
       markerVisualCache.forEach(({ normal, active }) => {
         markerMaterials.push(
           normal.core,
@@ -2251,7 +2778,6 @@
       })
       loadedTextures.clear()
       markerRecords.clear()
-      markerHitTargets.length = 0
       orbitLineMaterials.clear()
       orbitRecords.length = 0
 

@@ -400,13 +400,15 @@ async function handleLogin() {
 
 <style scoped>
 .form {
+  --auth-input-height: clamp(40px, 6dvh, 44px);
+
   box-sizing: border-box;
   display: flex;
-  width: 440px;
-  height: 636px;
   flex-direction: column;
-  margin-top: 130px;
-  margin-left: 200px;
+  width: min(440px, calc(100% - 24px));
+  min-width: 0;
+  margin: 0;
+  padding: clamp(16px, 3.5dvh, 30px) clamp(14px, 4vw, 22px);
   border: 1px solid #e0d5c3;
   border-radius: 20px;
   background: #fffdf8;
@@ -420,7 +422,6 @@ async function handleLogin() {
   align-items: center;
   justify-content: center;
   align-self: center;
-  margin-top: 30px;
   border: 2px solid #e0d5c3;
   border-radius: 15px;
   background: #f4eee3;
@@ -438,6 +439,7 @@ async function handleLogin() {
   justify-content: center;
   margin-top: 5px;
   margin-bottom: 15px;
+  text-align: center;
 }
 
 .formTitle div:first-child {
@@ -455,10 +457,11 @@ async function handleLogin() {
 
 .formColumn {
   display: flex;
-  width: 394px;
   flex-direction: column;
   align-self: center;
-  margin-top: 15px;
+  width: 100%;
+  min-width: 0;
+  margin-top: clamp(8px, 1.7dvh, 14px);
 }
 
 .formColumnTitle {
@@ -470,16 +473,16 @@ async function handleLogin() {
 .formColumn > input {
   box-sizing: border-box;
   width: 100%;
-  height: 44px;
+  height: var(--auth-input-height);
   margin-top: 5px;
-  padding: 0 20px;
+  padding: 0 clamp(10px, 3vw, 16px);
   border: 1.5px solid #e0d5c3;
   border-radius: 10px;
   outline: none;
   background: #fff;
   color: #7a6a54;
   font: inherit;
-  font-size: 15px;
+  font-size: 16px;
 }
 
 .formColumn > input::placeholder {
@@ -514,16 +517,17 @@ async function handleLogin() {
 .signUpFormButton {
   box-sizing: border-box;
   display: block;
-  width: 394px;
-  height: 44px;
   align-self: center;
+  width: 100%;
+  min-height: var(--auth-input-height);
+  padding: 8px 12px;
   border-radius: 10px;
   font: inherit;
   cursor: pointer;
 }
 
 .createAccount {
-  margin-top: 50px;
+  margin-top: clamp(14px, 3dvh, 24px);
   margin-bottom: 5px;
   border: 0;
   background: #b8922a;
@@ -548,23 +552,23 @@ async function handleLogin() {
 
 .split {
   display: flex;
-  width: 394px;
-  height: 15px;
   align-items: center;
   justify-content: space-between;
   align-self: center;
+  width: 100%;
+  gap: 10px;
   margin-top: 10px;
 }
 
 .splitLine {
   display: block;
-  width: 148px;
+  flex: 1;
   height: 1.5px;
   background: #e0d5c3;
 }
 
 .afterButtonText {
-  margin-top: 25px;
+  margin-top: clamp(12px, 2.5dvh, 20px);
   text-align: center;
   font-size: 13px;
 }
@@ -580,13 +584,13 @@ async function handleLogin() {
 }
 
 .codeColumn {
-  margin-top: 18px;
+  margin-top: clamp(10px, 2dvh, 18px);
 }
 
 .verificationInputs {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 7px;
+  gap: clamp(3px, 1vw, 7px);
   margin-top: 8px;
   margin-bottom: 6.5px;
 }
@@ -594,7 +598,8 @@ async function handleLogin() {
 .verificationInputs input {
   box-sizing: border-box;
   width: 100%;
-  height: 52px;
+  min-width: 0;
+  height: clamp(38px, 6dvh, 50px);
   padding: 0;
   border: 1.5px solid #e0d5c3;
   border-radius: 11px;
@@ -602,49 +607,27 @@ async function handleLogin() {
   background: #fff;
   color: #7a6a54;
   font: inherit;
-  font-size: 23px;
+  font-size: clamp(16px, 4vw, 23px);
   text-align: center;
 }
 
-.codeSendButton {
-  margin-top: 50px;
-}
-
 .codeMessage {
-  width: 394px;
   align-self: center;
+  width: 100%;
   margin: 8px 0 0;
   color: #7a6a54;
   font-size: 12px;
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .codeMessage--error {
   color: #c2382b;
 }
 
-@media (max-width: 700px) {
-  .form {
-    width: min(440px, calc(100% - 32px));
-    height: min(636px, calc(100% - 32px));
-    margin: 20px auto;
-  }
-
-  .formColumn,
-  .signUpFormButton,
-  .split,
-  .codeMessage {
-    width: calc(100% - 44px);
-  }
-
-  .verificationInputs {
-    gap: 5px;
-  }
-}
-
 .resendRow {
-  width: 394px;
   align-self: center;
+  width: 100%;
   margin-top: 8px;
   color: #7a6a54;
   font-size: 12px;
@@ -666,9 +649,16 @@ async function handleLogin() {
   cursor: wait;
 }
 
-@media (max-width: 700px) {
-  .resendRow {
-    width: calc(100% - 44px);
+@media (min-width: 761px) and (max-height: 820px),
+       (min-width: 761px) and (max-width: 1250px) {
+  .form {
+    zoom: 0.9;
+  }
+}
+
+@media (min-width: 761px) and (max-height: 710px) {
+  .form {
+    zoom: 0.85;
   }
 }
 </style>

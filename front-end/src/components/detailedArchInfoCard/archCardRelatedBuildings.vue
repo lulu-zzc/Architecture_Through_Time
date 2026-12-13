@@ -50,15 +50,18 @@ function changeSection(section) {
             mode="out-in"
         >
             <div class="archCardArea" :key="activeSection">   
-                <BigArchCard
+                <div
                     v-for="(relatedArch, index) in (sectionDataList[activeSection] ?? [])"
                     :key="relatedArch.id"
-                    :idArch="Number(relatedArch.id)"
-                    :openInParent="true"
                     class="archCardItem"
                     :style="{ '--card-index': index }"
-                    @open-detail="emit('open-related', $event)"
-                />
+                >
+                    <BigArchCard
+                        :idArch="Number(relatedArch.id)"
+                        :openInParent="true"
+                        @open-detail="emit('open-related', $event)"
+                    />
+                </div>
             </div>
         </Transition>
     </div>

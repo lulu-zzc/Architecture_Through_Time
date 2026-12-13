@@ -31,29 +31,34 @@ onMounted(() => {
 </template>
 
 <style scoped>
-    .page{
-        width: 100%;
-        height: 100vh;
-        overflow: hidden;
-        display: flex;
-        flex-direction: column;
+.page {
+  width: 100%;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background-image:
+    linear-gradient(
+      rgba(246, 239, 224, 0.08),
+      rgba(246, 239, 224, 0.08)
+    ),
+    url('@/assets/logInAndSignupPageBgi.png');
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
 
-        background-image:
-            linear-gradient(
-            rgba(246, 239, 224, 0.08),
-            rgba(246, 239, 224, 0.08)
-            ),
-            url('@/assets/logInAndSignupPageBgi.png');        
+main {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  place-items: center;
+  padding-block: clamp(16px, 3dvh, 28px);
+}
 
-        background-repeat: no-repeat;
-        background-size: cover;
-        background-position: center center;
-    }
-
-    main{
-        flex: 1;
-        width: 100%;
-        overflow: hidden;
-    }
-
+@media (max-width: 760px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 </style>

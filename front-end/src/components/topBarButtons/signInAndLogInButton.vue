@@ -22,14 +22,14 @@ function openUserPage() {
 </script>
 
 <template>
-    <div class="userButtons" v-if="logInAndSignUpStore.accountState==logInAndSignUpStore.ACCOUNT_STATE.NONE">
-        <el-button  plain @click="signUp()">Sign up</el-button>
+    <div v-if="!logInAndSignUpStore.userMe.id" class="userButtons">
+        <el-button plain @click="signUp">Sign up</el-button>
         <el-button @click="logIn">Log in</el-button>
     </div>
 
-    <div class="userButtons haveUser" @click="openUserPage" v-if="logInAndSignUpStore.accountState==logInAndSignUpStore.ACCOUNT_STATE.HAVE_ACCOUNT">
+    <div v-else class="userButtons haveUser" @click="openUserPage">
         <img :src="logInAndSignUpStore.userMe.avatar" alt="user avatar">
-        <div class="username">{{logInAndSignUpStore.userMe.username}}</div>
+        <div class="username">{{ logInAndSignUpStore.userMe.username }}</div>
     </div>
 </template>
 

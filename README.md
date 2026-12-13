@@ -83,6 +83,7 @@ Set the following environment variables in the shell or IDE that starts the back
 | `ARCHMAP_MAIL_PROVIDER` | Email provider: `smtp` for local Gmail SMTP or `brevo` for the Brevo API |
 | `BREVO_API_KEY` | Brevo API key; required when `ARCHMAP_MAIL_PROVIDER=brevo` |
 | `ARCHMAP_MAIL_FROM` | Sender email address; use a verified Brevo sender in Brevo mode |
+| `ARCHMAP_GATEWAY_SECRET` | Shared gateway secret used by Vercel and the deployed backend; required when the `local` profile is not active |
 
 The default email sender and OSS endpoint, bucket, and region are configured
 in `back-end/src/main/resources/application.yml`. Use environment variables 
@@ -97,6 +98,15 @@ Brevo. Keep API keys and passwords outside the repository.
 
 Environment variables must be configured in the shell, IDE, or hosting
 platform. Spring Boot does not automatically load the `.env` file.
+
+For local development, activate the `local` Spring profile when starting the
+backend. This disables the gateway filter for local requests.
+
+In IntelliJ IDEA, set **Active profiles** to `local` in the backend run
+configuration. Alternatively, set the environment variable
+`SPRING_PROFILES_ACTIVE=local` for the local backend process.
+
+Do not activate the `local` profile on Railway or another public deployment.
 
 ### 3. Start the backend
 
@@ -148,6 +158,13 @@ The Vite proxy is only used during development. In production, your web server m
 3. Return `index.html` for frontend routes such as `/privacy` and `/userProfile` when they are opened directly or refreshed.
 
 Keep database, email, JWT, verification-code, and OSS credentials outside the repository. Uploaded images require an OSS configuration that points to a bucket you control.
+
+The deployed backend checks the `X-Archmap-Gateway-Key` request header.
+Vercel adds this header when forwarding `/api` requests. Configure the same
+`ARCHMAP_GATEWAY_SECRET` value in Railway and Vercel.
+
+Keep the secret outside the repository and browser code. If the secret is
+missing or does not match, the backend returns HTTP 403.
 
 ## Current status
 

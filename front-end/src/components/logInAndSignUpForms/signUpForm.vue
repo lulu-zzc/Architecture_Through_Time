@@ -425,18 +425,19 @@ async function handleSubmit() {
 
 <style scoped>
 .form {
-    box-sizing: border-box;
+  --auth-input-height: clamp(40px, 6dvh, 44px);
+
+  box-sizing: border-box;
   display: flex;
-  width: 440px;
-  height: 636px;
   flex-direction: column;
-  margin-top: 130px;
-  margin-left: 200px;
+  width: min(440px, calc(100% - 24px));
+  min-width: 0;
+  margin: 0;
+  padding: clamp(16px, 3.5dvh, 30px) clamp(14px, 4vw, 22px);
   border: 1px solid #e0d5c3;
   border-radius: 20px;
   background: #fffdf8;
   font-family: 'Inter', sans-serif;
-  padding: 35px 20px;
 }
 
 .formTitle {
@@ -462,7 +463,9 @@ async function handleSubmit() {
 .formColumn {
   display: flex;
   flex-direction: column;
-  margin-top: 12px;
+  width: 100%;
+  min-width: 0;
+  margin-top: clamp(8px, 1.7dvh, 14px);
 }
 
 .formColumnTitle {
@@ -475,15 +478,15 @@ async function handleSubmit() {
 .formColumn > input {
   box-sizing: border-box;
   width: 100%;
-  height: 40px;
-  padding: 0 15px;
+  height: var(--auth-input-height);
+  padding: 0 clamp(10px, 3vw, 16px);
   border: 1.5px solid #e0d5c3;
   border-radius: 11px;
   outline: none;
   background: #fff;
   color: #7a6a54;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 16px;
 }
 
 .formColumn > input::placeholder {
@@ -497,18 +500,46 @@ async function handleSubmit() {
   box-shadow: 0 0 0 3px rgb(184 146 42 / 12%);
 }
 
+.codeHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+
+.codeHeader .formColumnTitle {
+  margin-bottom: 4px;
+}
+
+.sendCodeButton {
+  padding: 0 0 4px;
+  border: 0;
+  background: transparent;
+  color: #b8922a;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sendCodeButton:disabled {
+  color: #aa9d87;
+  cursor: default;
+}
+
 .verificationInputs {
   display: grid;
   grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 8px;
-  padding-right: 15px;
+  gap: clamp(3px, 1vw, 7px);
   margin-top: 2px;
 }
 
 .verificationInputs input {
   box-sizing: border-box;
   width: 100%;
-  height: 51px;
+  min-width: 0;
+  height: clamp(38px, 6dvh, 50px);
   padding: 0;
   border: 1.5px solid #e0d5c3;
   border-radius: 11px;
@@ -516,7 +547,7 @@ async function handleSubmit() {
   background: #fff;
   color: #7a6a54;
   font-family: inherit;
-  font-size: 23px;
+  font-size: clamp(16px, 4vw, 23px);
   text-align: center;
 }
 
@@ -534,6 +565,10 @@ async function handleSubmit() {
   color: #7a6a54;
   font-size: 12px;
   line-height: 1.4;
+}
+
+.optionRow:first-child {
+  flex-wrap: wrap;
 }
 
 .optionRow input[type='checkbox'] {
@@ -568,12 +603,18 @@ async function handleSubmit() {
   margin: 10px 0 0;
   color: #c43a2b;
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.formMessage--success {
+  color: #5c895c;
 }
 
 .createAccount {
   width: 100%;
-  min-height: 44px;
+  min-height: var(--auth-input-height);
   margin-top: 16px;
+  padding: 8px 12px;
   border: 0;
   border-radius: 14px;
   background: #b8922a;
@@ -588,8 +629,13 @@ async function handleSubmit() {
   background: #a78322;
 }
 
+.createAccount:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 .afterButtonText {
-  margin-top: 12px;
+  margin-top: clamp(12px, 2.5dvh, 20px);
   color: #7a6a54;
   font-size: 13px;
   text-align: center;
@@ -606,65 +652,16 @@ async function handleSubmit() {
   cursor: pointer;
 }
 
-@media (max-width: 760px) {
+@media (min-width: 761px) and (max-height: 820px),
+       (min-width: 761px) and (max-width: 1250px) {
   .form {
-    width: min(520px, calc(100% - 32px));
-    margin: 16px auto;
-    max-height: calc(100dvh - 82px);
+    zoom: 0.9;
   }
 }
 
-@media (max-width: 440px) {
+@media (min-width: 761px) and (max-height: 710px) {
   .form {
-    padding-right: 16px;
-    padding-left: 16px;
+    zoom: 0.85;
   }
-
-  .verificationInputs {
-    gap: 5px;
-  }
-
-  .verificationInputs input {
-    height: 52px;
-  }
-
-  .optionRow {
-    flex-wrap: wrap;
-  }
-}
-
-.codeHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.codeHeader .formColumnTitle {
-  margin-bottom: 4px;
-}
-
-.sendCodeButton {
-  padding: 0 15px 4px 0;
-  border: 0;
-  background: transparent;
-  color: #b8922a;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.sendCodeButton:disabled {
-  color: #aa9d87;
-  cursor: default;
-}
-
-.formMessage--success {
-  color: #5c895c;
-}
-
-.createAccount:disabled {
-  opacity: 0.65;
-  cursor: wait;
 }
 </style>

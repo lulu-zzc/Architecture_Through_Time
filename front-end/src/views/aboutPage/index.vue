@@ -92,7 +92,7 @@ const globeSourceColumns = [
                     <div class="teamInfo">
                         <div class="empName">Zhouchang (Lulu) Zhang</div>
                         <div class="empJob">Frontend and backend coder</div>
-                        <a class="empContact" href="mailto:zlulu10772@gmail.com@gmail.com">zlulu10772@gmail.com</a>
+                        <a class="empContact" href="mailto:zlulu10772@gmail.com">zlulu10772@gmail.com</a>
                         <div class="empFunc">Responsible for the code, interactive features, dev.</div>
                     </div>
                 </div>

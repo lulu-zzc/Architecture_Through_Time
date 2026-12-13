@@ -141,87 +141,87 @@ async function confirmDelete() {
         Delete Account
       </button>
     </div>
-  </section>
 
-  <Teleport to="body">
-    <div
-      v-if="dialogOpen"
-      class="delete-overlay"
-      @click.self="closeDeleteDialog"
-    >
-      <section
-        ref="dialogRef"
-        class="delete-dialog"
-        role="alertdialog"
-        aria-modal="true"
-        aria-labelledby="delete-dialog-title"
-        aria-describedby="delete-dialog-warning"
-        @keydown="keepFocusInDialog"
-        @keydown.esc.stop.prevent="closeDeleteDialog"
+    <Teleport to="body">
+      <div
+        v-if="dialogOpen"
+        class="delete-overlay"
+        @click.self="closeDeleteDialog"
       >
-        <div class="delete-dialog__icon" aria-hidden="true">
-          <el-icon><WarningFilled /></el-icon>
-        </div>
-
-        <h2 id="delete-dialog-title">
-          Delete your account?
-        </h2>
-
-        <p
-          id="delete-dialog-warning"
-          class="delete-dialog__warning"
+        <section
+          ref="dialogRef"
+          class="delete-dialog"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="delete-dialog-title"
+          aria-describedby="delete-dialog-warning"
+          @keydown="keepFocusInDialog"
+          @keydown.esc.stop.prevent="closeDeleteDialog"
         >
-          This action is permanent and cannot be undone.
-          Your account will be deleted.
-        </p>
+          <div class="delete-dialog__icon" aria-hidden="true">
+            <el-icon><WarningFilled /></el-icon>
+          </div>
 
-        <label
-          class="delete-dialog__label"
-          for="delete-confirmation"
-        >
-          Type <strong>DELETE</strong> to confirm
-        </label>
+          <h2 id="delete-dialog-title">
+            Delete your account?
+          </h2>
 
-        <input
-          id="delete-confirmation"
-          ref="confirmationInput"
-          v-model="confirmationText"
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          :disabled="deleting"
-        >
+          <p
+            id="delete-dialog-warning"
+            class="delete-dialog__warning"
+          >
+            This action is permanent and cannot be undone.
+            Your account will be deleted.
+          </p>
 
-        <p
-          v-if="deleteError"
-          class="delete-dialog__error"
-          role="alert"
-        >
-          {{ deleteError }}
-        </p>
+          <label
+            class="delete-dialog__label"
+            for="delete-confirmation"
+          >
+            Type <strong>DELETE</strong> to confirm
+          </label>
 
-        <div class="delete-dialog__actions">
-          <button
-            type="button"
-            class="cancel-button"
+          <input
+            id="delete-confirmation"
+            ref="confirmationInput"
+            v-model="confirmationText"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
             :disabled="deleting"
-            @click="closeDeleteDialog"
           >
-            Cancel
-          </button>
 
-          <button
-            type="button"
-            class="confirm-delete-button"
-            :disabled="!canDelete || deleting"
-            @click="confirmDelete"
+          <p
+            v-if="deleteError"
+            class="delete-dialog__error"
+            role="alert"
           >
-            {{ deleting ? 'Deleting...' : 'Delete permanently' }}
-          </button>
-        </div>
-      </section>
-    </div>
-  </Teleport>
+            {{ deleteError }}
+          </p>
+
+          <div class="delete-dialog__actions">
+            <button
+              type="button"
+              class="cancel-button"
+              :disabled="deleting"
+              @click="closeDeleteDialog"
+            >
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              class="confirm-delete-button"
+              :disabled="!canDelete || deleting"
+              @click="confirmDelete"
+            >
+              {{ deleting ? 'Deleting...' : 'Delete permanently' }}
+            </button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
+  </section>
 </template>
 
 <style scoped>
