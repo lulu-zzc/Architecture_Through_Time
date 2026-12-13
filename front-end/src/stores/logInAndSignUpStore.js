@@ -13,13 +13,22 @@ function readSavedUser() {
   try {
     const text = localStorage.getItem('loginUser')
     if (!text) return null
-
+    
     const user = JSON.parse(text)
-    return user?.token ? user : null
+    const payload = user?.token?.split('.')[1]
+
+    if (payload) {
+      const base64 = payload.replace(/-/g, '+').replace(/_/g, '/')
+      const { exp } = JSON.parse(atob(base64))
+      if (Number.isFinite(exp) && exp * 1000 > Date.now())  return user
+    }
   } catch (error) {
-    console.error('Failed to read saved login information:', error)
-    return null
+    console.warn('Invalid saved login information:', error)
   }
+
+  localStorage.removeItem('loginUser')
+  localStorage.removeItem('token')
+  return null
 }
 
 export const useLogInAndSignUpStore=defineStore('logInAndSignUpStore', ()=>{

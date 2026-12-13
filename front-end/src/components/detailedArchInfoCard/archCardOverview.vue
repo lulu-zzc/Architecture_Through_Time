@@ -107,10 +107,10 @@ function handleMainImageLoad(event) {
             <h3>Achievement</h3>
             <div 
                 class="numberAndText"
-                v-for="achievement in props.arch.achievementList"
+                v-for="(achievement,index) in props.arch.achievementList"
                 :key="achievement.id"
             >
-                <div class="number">{{achievement.id}}.</div> 
+                <div class="number">{{index+1}}.</div> 
                 {{ achievement.achievement }}
             </div>
         </div>

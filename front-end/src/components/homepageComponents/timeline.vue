@@ -418,12 +418,27 @@ onMounted(()=>{
   left: 100px;
   padding: 8px;
   transform: translateY(-50%);
-  border: 1px solid rgb(216 204 187 / 60%);
-  border-radius: 2px;
-  background: rgb(244 238 227 / 40%);;
-  backdrop-filter: blur(4px);
-  box-shadow: 0 2px 8px rgb(67 48 24 / 7%);
-  border-radius: 10px;
+
+  border: 1px solid rgb(255 255 255 / 68%);
+  border-radius: 12px;
+  background:
+    radial-gradient(
+      ellipse at 22% 0%,
+      rgb(255 255 255 / 18%),
+      transparent 67%
+    ),
+    linear-gradient(
+      145deg,
+      rgb(255 251 244 / 10%),
+      rgb(231 218 199 / 5%)
+    );
+  -webkit-backdrop-filter: blur(4px) saturate(1.2);
+  backdrop-filter: blur(4px) saturate(1.2);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 35%),
+    inset 0 -1px 2px rgb(117 86 51 / 10%),
+    0 2px 8px rgb(67 48 24 / 10%);
+
   color: var(--timeline-ink);
   font-size: 14px;
   font-variant-numeric: tabular-nums;

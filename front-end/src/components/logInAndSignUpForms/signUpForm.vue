@@ -378,9 +378,9 @@ async function handleSubmit() {
         <label for="signup-agreement">
           I agree to the
         </label>
-        <RouterLink to="/terms">Terms of Service</RouterLink>
+        <RouterLink to="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</RouterLink>
         <span>and</span>
-        <RouterLink to="/privacy">Privacy Policy</RouterLink>
+        <RouterLink to="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</RouterLink>
       </div>
 
       <label class="optionRow" for="signup-updates">

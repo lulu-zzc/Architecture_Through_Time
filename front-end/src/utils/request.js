@@ -1,6 +1,7 @@
 import axios from 'axios'
 import router from '@/router'
 import { ElMessage } from 'element-plus'
+import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore'
 
 const request=axios.create({
     //baseURL:'http://127.0.0.1:4523/m1/8336672-8101002-default',
@@ -55,12 +56,16 @@ request.interceptors.response.use(
         ];
         const isPublicRequest = publicPaths.some((path) => url.startsWith(path));
 
-        if (status === 401 && !isPublicRequest) {
-            ElMessage.error('Please log in first');
-            localStorage.removeItem('loginUser');
-            localStorage.removeItem('token');
-            router.push('/login');
-        } else if (!error.config?.suppressErrorToast) {
+       if (status === 401 && !isPublicRequest) {
+            const sentToken = error.config?.headers?.token
+            if (sentToken && sentToken !== localStorage.getItem('token')) return Promise.reject(error)
+            
+            const loginStore = useLogInAndSignUpStore()
+            loginStore.signOut()
+            loginStore.logIn()
+            ElMessage.error('Please log in first')
+            router.push('/login')
+        }else if (!error.config?.suppressErrorToast) {
             if (status === 401) {
                 ElMessage.error(error.response?.data?.msg || 'This request could not be completed');
             } else if (status) {

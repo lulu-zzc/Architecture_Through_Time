@@ -142,6 +142,7 @@ public class PendingSignupServiceImpl implements PendingSignupService {
         user.setCity(storedPending.getCity());
         user.setCreateTime(now);
         user.setUpdateTime(now);
+        user.setEmailVerifiedTime(now);
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException e) {
@@ -153,7 +154,9 @@ public class PendingSignupServiceImpl implements PendingSignupService {
 
         user.setId(userMapper.haveUserByUsername(user.getUsername()));
         if (user.getId() == null) throw new IllegalStateException("New user ID was not returned");
-
+        User createdUser = userMapper.searchById(user.getId());
+        if (createdUser == null) throw new IllegalStateException("New user could not be reloaded");
+        user.setAvatar(createdUser.getAvatar());
         Map<String, Object> claims = new HashMap<>();
         claims.put("id", user.getId());
         claims.put("username", user.getUsername());

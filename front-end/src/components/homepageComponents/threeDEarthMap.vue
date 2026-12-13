@@ -187,9 +187,9 @@
       -webkit-backdrop-filter: blur(3px) saturate(1.2);
       backdrop-filter: blur(3px) saturate(1.2);
       box-shadow:
-        inset 0 1px 2px rgb(255 250 233 / 72%),
+        inset 0 1px 2px rgb(255 250 233 / 50%),
         inset 0 -2px 4px rgb(139 102 53 / 13%),
-        0 3px 10px rgb(73 49 26 / 19%);
+        0 3px 10px rgb(73 49 26 / 15%);
       color: #523921;
       font: 600 13px/1.2 'Inria Serif', Georgia, serif;
       text-align: center;

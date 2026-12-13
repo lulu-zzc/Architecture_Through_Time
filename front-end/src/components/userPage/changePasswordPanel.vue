@@ -309,175 +309,177 @@ onBeforeUnmount(stopCountdown)
       novalidate
       @submit.prevent="updatePassword"
     >
-      <Transition name="method-pop" mode="out-in">
-        <div :key="method" class="method-content">
-          <template v-if="method === 'password'">
-            <div class="password-field">
-              <label for="current-password">Current Password</label>
+      <div class="password-fields">
+        <Transition name="method-pop" mode="out-in">
+          <div :key="method" class="method-content">
+            <template v-if="method === 'password'">
+              <div class="password-field">
+                <label for="current-password">Current Password</label>
 
-              <div class="input-wrap">
-                <input
-                  id="current-password"
-                  v-model="form.currentPassword"
-                  :type="visible.currentPassword ? 'text' : 'password'"
-                  autocomplete="current-password"
-                  placeholder="Enter your current password"
-                >
+                <div class="input-wrap">
+                  <input
+                    id="current-password"
+                    v-model="form.currentPassword"
+                    :type="visible.currentPassword ? 'text' : 'password'"
+                    autocomplete="current-password"
+                    placeholder="Enter your current password"
+                  >
 
-                <button
-                  type="button"
-                  class="visibility-button"
-                  :aria-label="visible.currentPassword ? 'Hide current password' : 'Show current password'"
-                  @click="toggleVisibility('currentPassword')"
-                >
-                  <el-icon>
-                    <Hide v-if="visible.currentPassword" />
-                    <View v-else />
-                  </el-icon>
+                  <button
+                    type="button"
+                    class="visibility-button"
+                    :aria-label="visible.currentPassword ? 'Hide current password' : 'Show current password'"
+                    @click="toggleVisibility('currentPassword')"
+                  >
+                    <el-icon>
+                      <Hide v-if="visible.currentPassword" />
+                      <View v-else />
+                    </el-icon>
+                  </button>
+                </div>
+
+                <div class="method-help">
+                  <span>Forgot your password?</span>
+                  <button type="button" @click="selectMethod('email')">
+                    Use an email code instead
+                  </button>
+                </div>
+              </div>
+            </template>
+
+            <template v-else>
+              <div class="password-field email-field">
+                <label for="verification-email">Verification Email</label>
+
+                <div class="input-wrap">
+                  <input
+                    id="verification-email"
+                    :value="email"
+                    type="email"
+                    readonly
+                  >
+                  <el-icon class="email-icon"><Message /></el-icon>
+                </div>
+
+                <small>We'll send an 8-digit code to this address.</small>
+              </div>
+
+              <button
+                type="button"
+                class="send-code-button"
+                :disabled="requestingCode || updatingPassword || resendSeconds > 0"
+                @click="sendCode"
+              >
+                {{ requestingCode ? 'Sending...' : 'Send verification code' }}
+              </button>
+
+              <div class="method-help email-method-help">
+                <span>Remember your password?</span>
+                <button type="button" @click="selectMethod('password')">
+                  Use your current password instead
                 </button>
               </div>
 
-              <div class="method-help">
-                <span>Forgot your password?</span>
-                <button type="button" @click="selectMethod('email')">
-                  Use an email code instead
-                </button>
-              </div>
-            </div>
-          </template>
+              <div class="verification-field">
+                <label>Verification Code</label>
 
-          <template v-else>
-            <div class="password-field email-field">
-              <label for="verification-email">Verification Email</label>
-
-              <div class="input-wrap">
-                <input
-                  id="verification-email"
-                  :value="email"
-                  type="email"
-                  readonly
+                <div
+                  class="code-inputs"
+                  role="group"
+                  aria-label="Eight-digit verification code"
                 >
-                <el-icon class="email-icon"><Message /></el-icon>
-              </div>
+                  <input
+                    v-for="(digit, index) in codeDigits"
+                    :key="index"
+                    :ref="element => { codeInputRefs[index] = element }"
+                    :value="digit"
+                    type="text"
+                    inputmode="numeric"
+                    pattern="[0-9]*"
+                    maxlength="8"
+                    :autocomplete="index === 0 ? 'one-time-code' : 'off'"
+                    :aria-label="`Verification digit ${index + 1}`"
+                    :disabled="!codeSent || updatingPassword"
+                    @input="onCodeInput($event, index)"
+                    @paste="onCodePaste($event, index)"
+                    @keydown="onCodeKeydown($event, index)"
+                  >
+                </div>
 
-              <small>We'll send an 8-digit code to this address.</small>
-            </div>
+                <div class="code-footer">
+                  <span v-if="codeSent && resendSeconds > 0">
+                    Resend code in
+                    {{ Math.floor(resendSeconds / 60) }}:{{
+                      String(resendSeconds % 60).padStart(2, '0')
+                    }}
+                  </span>
+
+                  <button
+                    v-else-if="codeSent"
+                    type="button"
+                    :disabled="requestingCode || updatingPassword"
+                    @click="sendCode"
+                  >
+                    Resend code
+                  </button>
+
+                  <span v-else>Send a code to begin.</span>
+                </div>
+              </div>
+            </template>
+          </div>
+        </Transition>
+
+        <div class="password-field">
+          <label for="new-password">New Password</label>
+
+          <div class="input-wrap">
+            <input
+              id="new-password"
+              v-model="form.newPassword"
+              :type="visible.newPassword ? 'text' : 'password'"
+              autocomplete="new-password"
+              placeholder="At least 12 characters with uppercase and lowercase letters"
+            >
 
             <button
               type="button"
-              class="send-code-button"
-              :disabled="requestingCode || updatingPassword || resendSeconds > 0"
-              @click="sendCode"
+              class="visibility-button"
+              :aria-label="visible.newPassword ? 'Hide new password' : 'Show new password'"
+              @click="toggleVisibility('newPassword')"
             >
-              {{ requestingCode ? 'Sending...' : 'Send verification code' }}
+              <el-icon>
+                <Hide v-if="visible.newPassword" />
+                <View v-else />
+              </el-icon>
             </button>
-
-            <div class="method-help email-method-help">
-              <span>Remember your password?</span>
-              <button type="button" @click="selectMethod('password')">
-                Use your current password instead
-              </button>
-            </div>
-
-            <div class="verification-field">
-              <label>Verification Code</label>
-
-              <div
-                class="code-inputs"
-                role="group"
-                aria-label="Eight-digit verification code"
-              >
-                <input
-                  v-for="(digit, index) in codeDigits"
-                  :key="index"
-                  :ref="element => { codeInputRefs[index] = element }"
-                  :value="digit"
-                  type="text"
-                  inputmode="numeric"
-                  pattern="[0-9]*"
-                  maxlength="8"
-                  :autocomplete="index === 0 ? 'one-time-code' : 'off'"
-                  :aria-label="`Verification digit ${index + 1}`"
-                  :disabled="!codeSent || updatingPassword"
-                  @input="onCodeInput($event, index)"
-                  @paste="onCodePaste($event, index)"
-                  @keydown="onCodeKeydown($event, index)"
-                >
-              </div>
-
-              <div class="code-footer">
-                <span v-if="codeSent && resendSeconds > 0">
-                  Resend code in
-                  {{ Math.floor(resendSeconds / 60) }}:{{
-                    String(resendSeconds % 60).padStart(2, '0')
-                  }}
-                </span>
-
-                <button
-                  v-else-if="codeSent"
-                  type="button"
-                  :disabled="requestingCode || updatingPassword"
-                  @click="sendCode"
-                >
-                  Resend code
-                </button>
-
-                <span v-else>Send a code to begin.</span>
-              </div>
-            </div>
-          </template>
+          </div>
         </div>
-      </Transition>
 
-      <div class="password-field">
-        <label for="new-password">New Password</label>
+        <div class="password-field">
+          <label for="confirm-password">Confirm New Password</label>
 
-        <div class="input-wrap">
-          <input
-            id="new-password"
-            v-model="form.newPassword"
-            :type="visible.newPassword ? 'text' : 'password'"
-            autocomplete="new-password"
-            placeholder="At least 12 characters with uppercase and lowercase letters"
-          >
+          <div class="input-wrap">
+            <input
+              id="confirm-password"
+              v-model="form.confirmPassword"
+              :type="visible.confirmPassword ? 'text' : 'password'"
+              autocomplete="new-password"
+              placeholder="Re-enter your new password"
+            >
 
-          <button
-            type="button"
-            class="visibility-button"
-            :aria-label="visible.newPassword ? 'Hide new password' : 'Show new password'"
-            @click="toggleVisibility('newPassword')"
-          >
-            <el-icon>
-              <Hide v-if="visible.newPassword" />
-              <View v-else />
-            </el-icon>
-          </button>
-        </div>
-      </div>
-
-      <div class="password-field">
-        <label for="confirm-password">Confirm New Password</label>
-
-        <div class="input-wrap">
-          <input
-            id="confirm-password"
-            v-model="form.confirmPassword"
-            :type="visible.confirmPassword ? 'text' : 'password'"
-            autocomplete="new-password"
-            placeholder="Re-enter your new password"
-          >
-
-          <button
-            type="button"
-            class="visibility-button"
-            :aria-label="visible.confirmPassword ? 'Hide confirmation password' : 'Show confirmation password'"
-            @click="toggleVisibility('confirmPassword')"
-          >
-            <el-icon>
-              <Hide v-if="visible.confirmPassword" />
-              <View v-else />
-            </el-icon>
-          </button>
+            <button
+              type="button"
+              class="visibility-button"
+              :aria-label="visible.confirmPassword ? 'Hide confirmation password' : 'Show confirmation password'"
+              @click="toggleVisibility('confirmPassword')"
+            >
+              <el-icon>
+                <Hide v-if="visible.confirmPassword" />
+                <View v-else />
+              </el-icon>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -802,7 +804,7 @@ onBeforeUnmount(stopCountdown)
   gap: 16px;
   margin-top: auto;
   padding-top: 16px;
-  padding-bottom: 15px;
+  padding-bottom: 6px;
 }
 
 .form-feedback {
@@ -867,4 +869,31 @@ onBeforeUnmount(stopCountdown)
     animation: none;
   }
 }
+
+.password-fields {
+  display: contents;
+}
+
+.password-panel--email {
+  overflow: hidden;
+}
+
+.password-panel--email .panel-heading,
+.password-panel--email .method-switch,
+.password-panel--email .submit-row {
+  flex-shrink: 0;
+}
+
+.password-panel--email .password-fields {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.password-panel--email .password-fields > * {
+  flex-shrink: 0;
+}
+
 </style>

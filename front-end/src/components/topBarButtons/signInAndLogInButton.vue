@@ -29,7 +29,7 @@ function openUserPage() {
 
     <div v-else class="userButtons haveUser" @click="openUserPage">
         <img :src="logInAndSignUpStore.userMe.avatar" alt="user avatar">
-        <div class="username">{{ logInAndSignUpStore.userMe.username }}</div>
+        <!-- <div class="username">{{ logInAndSignUpStore.userMe.username }}</div> -->
     </div>
 </template>
 
@@ -63,7 +63,8 @@ function openUserPage() {
     }
 
     .haveUser{
-        transform: translateY(-2.5px);
+        transform: translateY(-1.5px);
+        transform: translateX(-8px);
     }
 
     .userButtons img{

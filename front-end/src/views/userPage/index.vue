@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore'
@@ -17,7 +17,38 @@ import { countryOptions } from '@/constants/country'
 const router = useRouter()
 const route = useRoute()
 const loginStore = useLogInAndSignUpStore()
-const activeSection = ref(route.query.section === 'history' ? 'history' : 'profile')
+const sections = ['profile', 'history', 'password', 'preferences']
+
+const sectionStorageKey = computed(() =>
+  loginStore.userMe.id ? `userPageSection:${loginStore.userMe.id}` : null
+)
+
+const activeSection = computed(() => {
+  const section = route.query.section
+  if (sections.includes(section)) return section
+  try {
+    const key = sectionStorageKey.value
+    const savedSection = key ? sessionStorage.getItem(key) : null
+    if (sections.includes(savedSection)) return savedSection
+  } catch {
+  }
+  return 'profile'
+})
+
+watch(activeSection, section => {
+  try {
+    const key = sectionStorageKey.value
+    if (key) sessionStorage.setItem(key, section)
+  } catch {
+  }
+}, { immediate: true })
+
+function selectSection(section) {
+  if (!sections.includes(section) || route.query.section === section) return
+  const query = { ...route.query, section }
+  if (section !== 'history') delete query.tab
+  return router.replace({ query })
+}
 
 const user = ref(null)
 const loadingUser = ref(true)
@@ -133,7 +164,7 @@ function handleEmailUpdated(email) {
         <UserProfileSidebar
           :user="user"
           :active-section="activeSection"
-          @select="activeSection = $event"
+          @select="selectSection"
           @avatar-updated="user.avatar = $event"
         />
 

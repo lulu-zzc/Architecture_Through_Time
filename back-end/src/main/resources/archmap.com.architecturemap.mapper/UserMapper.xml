@@ -9,12 +9,14 @@
             <if test="bio!=null">,bio</if>
             <if test="country!=null">,country</if>
             <if test="city!=null">,city</if>
+            <if test="emailVerifiedTime != null">,email_verified_time</if>
             )
         values
         (#{username}, #{password},#{email},#{createTime} ,#{updateTime}
             <if test="bio!=null">, #{bio}</if>
             <if test="country!=null">,#{country}</if>
             <if test="city!=null">,#{city}</if>
+            <if test="emailVerifiedTime != null">, #{emailVerifiedTime}</if>
         )
     </insert>
 
