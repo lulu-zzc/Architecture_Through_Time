@@ -202,6 +202,7 @@ watch(
         right:0;
         font-size: 12px;
         margin: 2px 4px 0 0; 
+        cursor: pointer;
     }
 
     .smallArchCard__info {

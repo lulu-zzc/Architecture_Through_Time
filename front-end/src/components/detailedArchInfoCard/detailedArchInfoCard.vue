@@ -28,6 +28,22 @@ const props = defineProps({
 })
 
 const archResult = ref(null)
+
+watch(
+    () => {
+        const list = archResult.value?.influenceList
+        if (!list || list.length < 3) return ''
+        return list[list.length - 1]?.image?.trim() || ''
+    },
+    (url) => {
+        if (!url) return
+
+        const image = new Image()
+        image.fetchPriority = 'low'
+        image.src = url
+    }
+)
+
 const uploader = ref(null)
 const uploaderAvatarError = ref(false)
 
@@ -347,9 +363,8 @@ async function handleGalleryPhotoDeleted({ idArch, imageId }) {
             ref="detailedArchCard"
             class="detailedArchInfoCard"
             :style="detailedArchCardStyle"
-            @mousedown="startDrag"
         >
-            <div class="header">
+            <div class="header" @mousedown="startDrag">
                 <div class="savingButton">
                     <button
                         type="button"
@@ -491,6 +506,7 @@ async function handleGalleryPhotoDeleted({ idArch, imageId }) {
     display: flex;
     border-bottom: 1px solid #EDE8E0;
     padding-top: 5px;
+    cursor: grab;
 }
 
 .detailedArchInfoCard .header .savingButton {

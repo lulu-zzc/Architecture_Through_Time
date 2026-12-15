@@ -319,6 +319,9 @@
 
       pointer-events: auto;
       will-change: transform;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
     }
 
     @media (max-width: 820px) {
@@ -494,6 +497,12 @@
             transform: `translate3d(${card.left}px, ${card.top}px, 0)`,
             visibility: card.positioned ? 'visible' : 'hidden',
           }"
+          @pointerdown="startSmallCardDrag($event, card)"
+          @pointermove="moveSmallCard($event, card)"
+          @pointerup="endSmallCardDrag"
+          @pointercancel="endSmallCardDrag"
+          @lostpointercapture="endSmallCardDrag"
+          @dragstart.prevent
         >
           <SmallArchCard
             :idArch="Number(card.id)"
@@ -504,6 +513,10 @@
     </Teleport>
   </section>
 </template>
+
+<script>
+let savedSmallCards = []
+</script>
 
 <script setup>
     import { onBeforeUnmount, onMounted, ref, watch, nextTick} from 'vue'
@@ -553,6 +566,66 @@
     const markerLayerRef = ref(null)
     const loadStatusRef = ref(null)
     const selectedCardBuildings = ref([])
+    const pendingSmallCards = new Map(
+      savedSmallCards.map(card => [
+        card.id,
+        {
+          ...card,
+          left: Math.min(card.left, Math.max(0, window.innerWidth - 180)),
+          top: Math.min(card.top, Math.max(0, window.innerHeight - 90)),
+        },
+      ]),
+    )
+
+    const smallCardDrag = ref(null)
+
+    function startSmallCardDrag(event, card) {
+      if (
+        event.button !== 0 ||
+        !event.isPrimary ||
+        smallCardDrag.value ||
+        event.target.closest('button, a, input, textarea, select')
+      ) return
+
+      const element = event.currentTarget
+      event.preventDefault()
+      element.setPointerCapture(event.pointerId)
+
+      smallCardDrag.value = {
+        cardId: card.id,
+        pointerId: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
+        left: card.left,
+        top: card.top,
+        width: element.offsetWidth,
+        height: element.offsetHeight,
+      }
+    }
+
+    function moveSmallCard(event, card) {
+      const drag = smallCardDrag.value
+      if (!drag || drag.cardId !== card.id || drag.pointerId !== event.pointerId) return
+
+      const dx = event.clientX - drag.startX
+      const dy = event.clientY - drag.startY
+      if (Math.hypot(dx, dy) < 3 && !drag.moved) return
+
+      drag.moved = true
+      card.manuallyPositioned = true
+
+      const maxLeft = Math.max(0, window.innerWidth - drag.width)
+      const maxTop = Math.max(0, window.innerHeight - drag.height)
+      card.left = Math.min(maxLeft, Math.max(0, drag.left + dx))
+      card.top = Math.min(maxTop, Math.max(0, drag.top + dy))
+    }
+
+    function endSmallCardDrag(event) {
+      if (smallCardDrag.value?.pointerId === event.pointerId) {
+        smallCardDrag.value = null
+      }
+    }
+
     const ringPreference = useMapRingPreferenceStore()
     const { showRings } = storeToRefs(ringPreference)
     const hoveredCountryName = ref('')
@@ -585,10 +658,6 @@
     let disposeScene = () => {}
 
     onMounted(() => {
-
-    /* ------------------------------------------------------------------
-       Main art-direction controls
-       ------------------------------------------------------------------ */
 
     const PALETTE = {
       // Coastline / side shadow
@@ -632,7 +701,7 @@
     const DESKTOP_DIAMETER_RATIO = 1.1
     const DESKTOP_CENTER_X = 0.65
     const DESKTOP_CENTER_Y = 0.59
-    const AUTO_ROTATE_SPEED = 0.8
+    const AUTO_ROTATE_SPEED = 0.5
     const AUTO_ROTATE_RESUME_DELAY = 1000
 
     const ORBIT_COLORS = {
@@ -884,7 +953,7 @@
       metalness: 0,
 
       emissive: LAND_COLOR,
-      emissiveIntensity: 0.008,
+      emissiveIntensity: 0.012,
 
       bumpScale: OCEAN_PLASTER_BUMP_SCALE,
 
@@ -1019,8 +1088,9 @@
       const radius = GLOBE_RADIUS + 0.004
       const add = (a, b) => positions.push(a.x, a.y, a.z, b.x, b.y, b.z)
       const ringSteps = 90
+      const gridSpacing = 20
 
-      for (let latitude = -60; latitude <= 60; latitude += 30) {
+      for (let latitude = -60; latitude <= 60; latitude += gridSpacing) {
         for (let step = 0; step < ringSteps; step += 1) {
           const longitude = -180 + 360 * step / ringSteps
           const nextLongitude = -180 + 360 * ((step + 1) % ringSteps) / ringSteps
@@ -1031,8 +1101,8 @@
         }
       }
 
-      // Six complete great-circle meridians replace twelve open pole-to-pole arcs.
-      for (let longitude = -150; longitude <= 0; longitude += 30) {
+      // Each full meridian also draws its opposite longitude.
+      for (let longitude = -180 + gridSpacing; longitude <= 0; longitude += gridSpacing) {
         const equator = latLngToVector3(0, longitude, radius)
         for (let step = 0; step < ringSteps; step += 1) {
           const angle = Math.PI * 2 * step / ringSteps
@@ -1062,7 +1132,7 @@
         new THREE.LineBasicMaterial({
           color: 0xd7c7b2,
           transparent: true,
-          opacity: 0.21,
+          opacity: 0.18,
           depthWrite: false,
         }),
       )
@@ -1070,9 +1140,7 @@
 
     oceanSystem.add(makeGraticule())
 
-    /* ------------------------------------------------------------------
-       Backend-driven architectural building markers
-       ------------------------------------------------------------------ */
+    // Backend-driven architectural building markers
 
     const markerRecords = new Map()
     const selectedMarkerIds = new Set()
@@ -1614,12 +1682,13 @@
           const building = markerRecords.get(id)?.building
           if (!building) return null
 
-          const card = existingCards.get(id) ?? {
+          const card = existingCards.get(id) ?? pendingSmallCards.get(id) ?? {
             id,
             left: 0,
             top: 0,
             positioned: false,
           }
+          pendingSmallCards.delete(id)
           card.building = building
           return card
         })
@@ -1653,6 +1722,9 @@
 
     function syncSelectedBuildingIds(ids) {
       const controlledIds = new Set(Array.isArray(ids) ? ids : [])
+      for (const id of pendingSmallCards.keys()) {
+        if (!controlledIds.has(id)) pendingSmallCards.delete(id)
+      }
       selectedMarkerIds.clear()
       controlledIds.forEach((id) => selectedMarkerIds.add(id))
 
@@ -1669,7 +1741,12 @@
         ? props.selectedBuildingIds
         : []),
       () => syncSelectedBuildingIds(props.selectedBuildingIds),
-      { immediate: true },
+    )
+
+    syncSelectedBuildingIds(
+      props.selectedBuildingIds.length
+        ? props.selectedBuildingIds
+        : [...pendingSmallCards.keys()],
     )
 
     // The backend currently provides no building relationship data, so the
@@ -2457,7 +2534,7 @@
         (item) => item.id === record.building.id,
       )
 
-      if (!card) return
+      if (!card || card.manuallyPositioned) return
 
       const cardWidth = 180
       const cardHeight = 90
@@ -2817,6 +2894,15 @@
     })
 
     onBeforeUnmount(() => {
+      savedSmallCards = [
+        ...pendingSmallCards.values(),
+        ...selectedCardBuildings.value.map(
+          ({ id, left, top, positioned, manuallyPositioned }) => ({
+            id, left, top, positioned, manuallyPositioned,
+          }),
+        ),
+      ]
+
       disposeScene()
     })
 </script>
