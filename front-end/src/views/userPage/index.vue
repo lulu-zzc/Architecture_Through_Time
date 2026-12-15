@@ -47,6 +47,7 @@ function selectSection(section) {
   if (!sections.includes(section) || route.query.section === section) return
   const query = { ...route.query, section }
   if (section !== 'history') delete query.tab
+  if (section !== 'password') delete query.method
   return router.replace({ query })
 }
 

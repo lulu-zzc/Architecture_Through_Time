@@ -31,12 +31,52 @@
         <result column="create_time" property="createTime"/>
         <result column="state" property="state"/>
         <result column="id_arch" property="idArch"/>
+        <result column="record_key" property="recordKey"/>
     </resultMap>
 
     <select id="searchByUser" resultMap="resSearchByUser">
-        select id, id_user, name, city, country, time, style, image, comment, create_time, state, id_arch
-        from temporaryArchitecture
-        where id_user = #{idUser}
-        order by create_time desc, id desc
+        SELECT entries.*
+        FROM (
+        SELECT
+        CONCAT('submission:', t.id) AS record_key,
+        t.id, t.id_user, t.name, t.city, t.country, t.time, t.style,
+        t.image, t.comment, t.create_time,
+        CASE WHEN a.id IS NOT NULL THEN 1 ELSE t.state END AS state,
+        a.id AS id_arch
+        FROM temporaryArchitecture t
+        LEFT JOIN detail d ON d.id_arch = t.id_arch
+        AND d.uploader_id = t.id_user
+        LEFT JOIN architecture a ON a.id = d.id_arch
+        WHERE t.id_user = #{idUser}
+        AND (
+        a.id IS NULL OR NOT EXISTS (
+        SELECT 1
+        FROM temporaryArchitecture newer
+        WHERE newer.id_user = t.id_user
+        AND newer.id_arch = t.id_arch
+        AND newer.id > t.id
+        )
+        )
+
+        UNION ALL
+
+        SELECT
+        CONCAT('architecture:', a.id) AS record_key,
+        a.id, d.uploader_id AS id_user, a.name,
+        NULL AS city, NULL AS country, a.year AS time, a.style,
+        d.main_image AS image, NULL AS comment, NULL AS create_time,
+        1 AS state, a.id AS id_arch
+        FROM architecture a
+        JOIN detail d ON d.id_arch = a.id
+        WHERE d.uploader_id = #{idUser}
+        AND NOT EXISTS (
+        SELECT 1
+        FROM temporaryArchitecture t
+        WHERE t.id_user = d.uploader_id
+        AND t.id_arch = a.id
+        )
+        ) entries
+        ORDER BY entries.create_time DESC, entries.id DESC, entries.record_key
     </select>
+
 </mapper>

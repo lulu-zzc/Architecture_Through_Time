@@ -1,5 +1,6 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import {updatePasswordApi, requestPasswordChangeCodeApi, updatePasswordByEmailCodeApi,} from '@/api/user'
 
 const props = defineProps({
@@ -10,7 +11,43 @@ const props = defineProps({
 })
 
 const CODE_LENGTH = 8
-const method = ref('password')
+const route = useRoute()
+const router = useRouter()
+const methods = ['password', 'email']
+
+const methodStorageKey = computed(() =>
+  props.user?.id ? `userPagePasswordMethod:${props.user.id}` : null
+)
+
+const method = computed(() => {
+  const selected = route.query.method
+  if (route.query.section === 'password' && methods.includes(selected)) {
+    return selected
+  }
+  try {
+    const key = methodStorageKey.value
+    const saved = key ? sessionStorage.getItem(key) : null
+    if (methods.includes(saved)) return saved
+  } catch {
+    // The URL still works when session storage is unavailable.
+  }
+
+  return 'password'
+})
+
+watch(
+  [() => route.query, methodStorageKey],
+  ([query, key]) => {
+    if (!key || query.section !== 'password' || !methods.includes(query.method)) return
+
+    try {
+      sessionStorage.setItem(key, query.method)
+    } catch {
+      // The URL still works when session storage is unavailable.
+    }
+  },
+  { immediate: true }
+)
 
 const form = reactive({
   currentPassword: '',
@@ -61,9 +98,11 @@ function getErrorMessage(error, fallback) {
 }
 
 function selectMethod(value) {
-  if (requestingCode.value || updatingPassword.value) return
-  method.value = value
+  if (requestingCode.value || updatingPassword.value || !methods.includes(value)) return
   feedback.value = ''
+  return router.replace({
+    query: { ...route.query, section: 'password', method: value },
+  })
 }
 
 function toggleVisibility(field) {

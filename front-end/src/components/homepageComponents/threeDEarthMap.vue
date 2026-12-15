@@ -155,7 +155,6 @@
       }
     }
 
-    /* Wide, soft floor shadow beneath the globe. */
     .globe-stage::before {
       content: '';
       position: absolute;
@@ -348,24 +347,12 @@
         pointer-events: none;
     }
 
-    .marker-fan__label {
-        position: fixed;
-        pointer-events: none;
-        transform: translateX(-50%);
-        font: 600 13px/1.2 'Inria Serif', Georgia, serif;
-        white-space: nowrap;
-        color: #654b35;
-        text-shadow: 0 1px 3px rgb(235 218 190 / 60%);
-    }
-
     .marker-fan__dot {
         position: fixed;
         z-index: 2;
-        display: grid;
-        place-items: center;
         width: var(--fan-hit);
         height: var(--fan-hit);
-        margin: calc(var(--fan-hit) * -0.5);
+        transform: translate(-50%, -50%);
         padding: 0;
         border: 0;
         border-radius: 50%;
@@ -374,28 +361,8 @@
         pointer-events: auto;
     }
 
-    .marker-fan__dot:not(:disabled)::after {
-        box-sizing: border-box;
-        width: max(1px, calc(min(20px, 92%) - 2px));
-        aspect-ratio: 1;
-        border-radius: 50%;
-        background:
-            radial-gradient(ellipse at 30% 0%, rgb(255 250 234 / 65%), transparent 56%),
-            radial-gradient(circle at 50% 46%, transparent 50%, rgb(255 246 222 / 28%) 100%);
-        box-shadow:
-            inset 0 1px 2px rgb(255 253 244 / 60%),
-            inset 0 -2px 3px rgb(108 77 41 / 15%),
-            0 2px 5px rgb(78 54 31 / 20%);
-        transition: box-shadow 160ms ease;
+    .marker-fan__dot:disabled {
         pointer-events: none;
-        content: '';
-    }
-
-    .marker-fan__dot:hover:not(:disabled)::after {
-        box-shadow:
-            inset 0 1px 3px rgb(255 253 244 / 85%),
-            inset 0 -2px 3px rgb(108 77 41 / 17%),
-            0 2px 6px rgb(78 54 31 / 27%);
     }
 
     .marker-fan__dot:hover,
@@ -405,39 +372,40 @@
 
     .marker-fan__dot:focus-visible {
         outline: 1px solid #785528;
-        outline-offset: -3px;
+        outline-offset: 2px;
     }
 
-    .marker-fan__tip {
-        position: fixed;
-        visibility: hidden;
+    .marker-fan__name {
+        position: absolute;
+        top: calc(50% + var(--fan-label-offset));
+        left: calc(50% + var(--fan-label-gap));
+        transform: translateY(-50%);
         box-sizing: border-box;
         width: max-content;
-        max-width: min(160px, calc(100vw - 16px));
-        padding: 4px 7px;
-        border: 1px solid #cdbda6;
-        border-radius: 4px;
-        background: #f6eddf;
-        box-shadow: 0 2px 8px rgb(65 43 20 / 12%);
-        color: #4b4034;
-        font: 12px/1.25 'Inria Serif', Georgia, serif;
+        max-width: var(--fan-label-width);
+        padding: 3px 6px;
+        overflow: hidden;
+        border: 1px solid rgb(255 251 237 / 72%);
+        border-radius: 10px;
+        background: linear-gradient(145deg, rgb(255 250 237 / 40%), rgb(228 206 177 / 20%));
+        backdrop-filter: blur(5px) saturate(115%);
+        box-shadow: inset 0 1px 0 rgb(255 255 255 / 25%), 0 2px 8px rgb(77 51 30 / 20%);
+        color: #3D281B;
+        font: 600 12px/1.2 'Inria Serif', Georgia, serif;
         text-align: left;
-        overflow-wrap: anywhere;
-        pointer-events: none;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
-    .marker-fan__tip strong,
-    .marker-fan__tip small {
-        display: block;
+    .marker-fan__name--left {
+        right: calc(50% + var(--fan-label-gap));
+        left: auto;
     }
 
-    .marker-fan__tip small {
-        color: #806d59;
-    }
-
-    .marker-fan__dot:hover .marker-fan__tip,
-    .marker-fan__dot:focus-visible .marker-fan__tip {
-        visibility: visible;
+    .marker-fan__dot:hover .marker-fan__name,
+    .marker-fan__dot:focus-visible .marker-fan__name {
+        border-color: #b38a51;
+        background: rgb(255 247 226 / 58%);
     }
 </style>
 
@@ -484,11 +452,6 @@
           aria-label="Choose a nearby building"
           @keydown.esc.stop.prevent="closeMarkerChooser"
       >
-          <template v-if="markerChooser.ready">
-              <span class="marker-fan__label" :style="markerChooser.labelStyle" aria-hidden="true">
-                  Choose a building
-              </span>
-          </template>
           <button
               v-for="option in markerChooser.options"
               :key="option.building.id"
@@ -504,16 +467,17 @@
               @click="confirmMarkerChoice(option.building.id)"
           >
               <span
-                  class="marker-fan__tip"
+                  v-if="markerChooser.ready"
+                  class="marker-fan__name"
+                  :class="{ 'marker-fan__name--left': option.labelOnLeft }"
                   :style="{
-                      left: `${Math.max(8, Math.min(option.x + 14, markerChooser.viewportWidth - 168))}px`,
-                      top: `${option.y < 56 ? option.y + 16 : option.y - 42}px`,
+                      '--fan-label-gap': `${option.labelGap}px`,
+                      '--fan-label-offset': `${option.labelY - option.y}px`,
+                      '--fan-label-width': `${option.labelWidth}px`,
                   }"
+                  :title="option.building.name"
                   aria-hidden="true"
-              >
-                  <strong>{{ option.building.name }}</strong>
-                  <small v-if="option.building.year != null">{{ option.building.year }}</small>
-              </span>
+              >{{ option.building.name }}</span>
           </button>
       </div>
 
@@ -1937,9 +1901,11 @@
 
     let floatingRing = null
     let floatingPins = []
+    let floatingGoldRing = null
     let floatingStem = null
     let ringElapsed = 0
     const ringProjection = new THREE.Vector3()
+    const movingRingCenter = new THREE.Vector3()
 
     watch(markerChooser, (chooser) => {
         if (chooser) {
@@ -2057,28 +2023,10 @@
 
     function createFloatingRing(records, first) {
         const bounds = renderer.domElement.getBoundingClientRect()
-        const anchor = first.pin.getWorldPosition(new THREE.Vector3())
-        const anchorNdc = anchor.clone().project(camera)
-        const normal = first.group.getWorldPosition(new THREE.Vector3()).normalize()
-        const towardCamera = camera.getWorldDirection(new THREE.Vector3()).negate()
-        const width = window.innerWidth
-        const height = window.innerHeight
-
-        const columns = Math.min(3, records.length)
-        const rows = Math.ceil(records.length / columns)
-        const gapX = 30
-        const gapY = 28
-        const stagger = rows > 1 ? 4 : 0
-        const halfWidth = (columns - 1) * gapX / 2 + stagger
-        const halfHeight = (rows - 1) * gapY / 2
-        const scale = Math.min(
-            1,
-            Math.max(1, width - 48) / Math.max(1, halfWidth * 2),
-            Math.max(1, height - 106) / Math.max(1, halfHeight * 2),
-        )
-
-        const hitSize = 26 * scale
-        const clearanceRadius = GLOBE_RADIUS + TERRAIN_DISPLACEMENT_SCALE + 0.06
+        const worldUnitsPerPixel = (camera.top - camera.bottom) / (bounds.height * camera.zoom)
+        const viewRight = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion)
+        const viewUp = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion)
+        const viewFront = camera.getWorldDirection(new THREE.Vector3()).negate()
 
         const stem = first.stem.clone()
         stem.material = first.visual.stem
@@ -2091,71 +2039,115 @@
         const geometryLength = stemLength + stemSurfaceInset
         const startLength = geometryLength * stem.scale.y
         const length = (geometryLength + HOVER_STEM_EXTENSION) * stem.scale.y / first.stem.scale.y
-
         const direction = new THREE.Vector3(0, 1, 0).applyQuaternion(stem.quaternion)
         const origin = first.stem.localToWorld(new THREE.Vector3(0, -geometryLength / 2, 0))
-        stem.position.copy(origin).addScaledVector(direction, startLength / 2)
+        const tip = origin.clone().addScaledVector(direction, length)
 
-        const tip = origin.clone().addScaledVector(direction, length).project(camera)
-        const ground = first.group.getWorldPosition(new THREE.Vector3()).project(camera)
-        const tipX = bounds.left + (tip.x + 1) * bounds.width / 2
-        const tipY = bounds.top + (1 - tip.y) * bounds.height / 2
-        const groundY = bounds.top + (1 - ground.y) * bounds.height / 2
+        // Start with the globe's local tangent plane. Tilt it toward the camera
+        // at the limb, and keep a visible tilt when looking straight down the stem.
+        const planeNormal = direction.clone()
+        const facing = direction.dot(viewFront)
+        const tilt = THREE.MathUtils.clamp(facing, 0.64, 0.86)
+        if (tilt !== facing) {
+            planeNormal.addScaledVector(viewFront, -facing)
+            if (planeNormal.lengthSq() < 1e-8) planeNormal.copy(viewUp)
+            planeNormal.normalize().multiplyScalar(Math.sqrt(1 - tilt ** 2))
+                .addScaledVector(viewFront, tilt)
+        }
+        const ringRight = viewUp.clone().cross(planeNormal).normalize()
+        const ringUp = planeNormal.clone().cross(ringRight)
 
-        const centerX = THREE.MathUtils.clamp(
-            tipX,
-            24 + halfWidth * scale,
-            width - 24 - halfWidth * scale,
+        const left = Math.max(bounds.left, 0)
+        const right = Math.min(bounds.right, window.innerWidth)
+        const top = Math.max(bounds.top, 0)
+        const bottom = Math.min(bounds.bottom, window.innerHeight)
+        const visibleSize = Math.min(right - left, bottom - top)
+        const radiusPx = Math.min(26 + records.length * 4, Math.max(16, visibleSize * 0.20))
+        const radius = radiusPx * worldUnitsPerPixel
+        function offsetAtAngle(angle) {
+            return ringRight.clone().multiplyScalar(radius * Math.cos(angle))
+                .addScaledVector(ringUp, radius * Math.sin(angle))
+        }
+        const vertexOffsets = records.map((_, index) => (
+            offsetAtAngle(index * (Math.PI * 2 / records.length))
+        ))
+        const ringSegments = 96
+        const ringPoints = Array.from({ length: ringSegments }, (_, index) => (
+            offsetAtAngle(index * (Math.PI * 2 / ringSegments))
+        ))
+
+        const center = tip.clone().addScaledVector(direction, 12 * worldUnitsPerPixel)
+        const projectedCenter = center.clone().project(camera)
+        const centerX = bounds.left + (projectedCenter.x + 1) * bounds.width / 2
+        const centerY = bounds.top + (1 - projectedCenter.y) * bounds.height / 2
+        const marginX = Math.min(radiusPx + 20, Math.max(0, (right - left) / 2))
+        const marginY = Math.min(radiusPx + 20, Math.max(0, (bottom - top) / 2))
+        center.addScaledVector(viewRight,
+            (THREE.MathUtils.clamp(centerX, left + marginX, right - marginX) - centerX) * worldUnitsPerPixel,
+        )
+        center.addScaledVector(viewUp,
+            (centerY - THREE.MathUtils.clamp(centerY, top + marginY, bottom - marginY)) * worldUnitsPerPixel,
         )
 
-        const outerHalfHeight = halfHeight * scale + hitSize / 2
-        const gap = 10
-        const minCenterY = 52 + halfHeight * scale
-        const maxCenterY = height - 44 - halfHeight * scale
-        const aboveY = Math.min(tipY, groundY) - outerHalfHeight - gap
-        const belowY = Math.max(tipY, groundY) + outerHalfHeight + gap + 20
-
-        const centerY = THREE.MathUtils.clamp(
-            aboveY >= minCenterY ? aboveY : belowY,
-            minCenterY,
-            maxCenterY,
-        )
+        const clearance = GLOBE_RADIUS + LAND_BASE_OFFSET + TERRAIN_DISPLACEMENT_SCALE
+            + 8 * worldUnitsPerPixel
+        let frontShift = 0
+        for (const offset of [new THREE.Vector3(), ...vertexOffsets, ...ringPoints]) {
+            const point = center.clone().add(offset)
+            const depth = point.dot(viewFront)
+            const lateralSquared = Math.max(0, point.lengthSq() - depth ** 2)
+            if (lateralSquared < clearance ** 2) {
+                frontShift = Math.max(frontShift, Math.sqrt(clearance ** 2 - lateralSquared) - depth)
+            }
+        }
+        center.addScaledVector(viewFront, frontShift)
 
         floatingRing = new THREE.Group()
         scene.add(floatingRing)
         floatingRing.add(stem)
         ringElapsed = 0
-        floatingStem = { stem, origin, direction, length, startLength, geometryLength }
+        floatingStem = { stem, origin, direction, length, startLength, geometryLength, tip, center }
 
+        const gold = new THREE.Color('#bd954f')
+        const ringThicknessPx = 1.75
+        const tubeRadius = (ringThicknessPx / 2) * worldUnitsPerPixel
+
+        const ringCurve = new THREE.CatmullRomCurve3(ringPoints, true)
+        const ringGeometry = new THREE.TubeGeometry(
+            ringCurve, ringSegments, tubeRadius, 8, true,
+        )
+
+        const positions = ringGeometry.getAttribute('position')
+        const ringColors = new Float32Array(positions.count * 4)
+        const depthExtent = radius * Math.hypot(
+            ringRight.dot(viewFront), ringUp.dot(viewFront),
+        )
+        const point = new THREE.Vector3()
+
+        for (let i = 0; i < positions.count; i++) {
+            point.fromBufferAttribute(positions, i)
+            const frontness = THREE.MathUtils.clamp(
+                (1 + point.dot(viewFront) / depthExtent) / 2, 0, 1,
+            )
+            const alpha = THREE.MathUtils.lerp(0.50, 0.90, frontness)
+            ringColors.set([gold.r, gold.g, gold.b, alpha], i * 4)
+        }
+
+        ringGeometry.setAttribute('color', new THREE.BufferAttribute(ringColors, 4))
+        floatingGoldRing = new THREE.Mesh(ringGeometry, new THREE.MeshBasicMaterial({
+            vertexColors: true,
+            transparent: true,
+            opacity: 0,
+            depthWrite: false,
+            toneMapped: false,
+        }))
+        floatingGoldRing.position.copy(tip)
+        floatingGoldRing.scale.setScalar(0)
+        floatingRing.add(floatingGoldRing)
+
+        const hitSize = Math.min(32, 2 * radiusPx * Math.sin(Math.PI / records.length) * 0.62)
+        const labelGap = Math.max(16, hitSize / 2 + 6)
         floatingPins = records.map((record, index) => {
-            const fraction = index / (records.length - 1)
-            const row = Math.floor(index / columns)
-            const column = index % columns
-            const rowCount = Math.min(columns, records.length - row * columns)
-            const rowShift = row % 2 === 0 ? -stagger : stagger
-            const x = centerX + ((column - (rowCount - 1) / 2) * gapX + rowShift) * scale
-            const y = centerY + (row - (rows - 1) / 2) * gapY * scale
-
-            const start = record.pin.getWorldPosition(new THREE.Vector3())
-            const lifted = start.clone().addScaledVector(normal, 0.1)
-            const target = new THREE.Vector3(
-                ((x - bounds.left) / bounds.width) * 2 - 1,
-                1 - ((y - bounds.top) / bounds.height) * 2,
-                anchorNdc.z,
-            ).unproject(camera)
-
-            // Give the floating markers depth while keeping them above the terrain.
-            const depth = target.dot(towardCamera)
-            const lateralSquared = Math.max(0, target.lengthSq() - depth * depth)
-            const front = Math.sqrt(
-                Math.max(0, clearanceRadius ** 2 - lateralSquared),
-            )
-            target.addScaledVector(
-                towardCamera,
-                Math.max(depth + 0.12 + 0.1 * fraction, front) - depth,
-            )
-
-            // Clones share the original marker geometry and materials.
             const mesh = new THREE.Group()
             const core = record.pin.clone()
             const halo = record.halo.clone(true)
@@ -2167,7 +2159,11 @@
             halo.scale.setScalar(1)
 
             mesh.add(halo, core)
+            const start = record.pin.getWorldPosition(new THREE.Vector3())
             const baseScale = record.group.getWorldScale(new THREE.Vector3()).x
+            const expandedScale = THREE.MathUtils.clamp(
+                baseScale * 1.35, 3.5 * worldUnitsPerPixel / pinRadius, 6 * worldUnitsPerPixel / pinRadius,
+            ) * 1.3
             mesh.scale.setScalar(baseScale)
             mesh.position.copy(start)
             floatingRing.add(mesh)
@@ -2175,22 +2171,20 @@
             record.group.visible = false
             record.button.disabled = true
             record.tooltip.hidden = true
-
-            return { record, mesh, core, start, lifted, target, baseScale }
+            return { record, mesh, start, offset: vertexOffsets[index], baseScale, expandedScale }
         })
 
         return {
             ready: false,
-            labelStyle: {
-                left: `${THREE.MathUtils.clamp(centerX, 68, width - 68)}px`,
-                top: `${centerY - halfHeight * scale - hitSize / 2 - 19}px`,
-            },
-            viewportWidth: width,
-            options: records.map(record => ({
-                building: record.building,
-                x: record.screenPosition.x,
-                y: record.screenPosition.y,
+            options: records.map(({ building, screenPosition }) => ({
+                building,
+                x: screenPosition.x,
+                y: screenPosition.y,
                 hitSize,
+                labelGap,
+                labelY: screenPosition.y,
+                labelWidth: 0,
+                labelOnLeft: false,
             })),
         }
     }
@@ -2202,47 +2196,81 @@
 
         floatingPins = []
         floatingStem = null
+        if (floatingGoldRing) {
+            floatingGoldRing.geometry.dispose()
+            floatingGoldRing.material.dispose()
+            floatingGoldRing = null
+        }
         floatingRing?.removeFromParent()
         floatingRing = null
     }
 
+    function updateFloatingLabels(options, bounds, centerX) {
+        const leftSide = []
+        const rightSide = []
+        for (const option of options) {
+            const leftSpace = option.x - option.labelGap - 8
+            const rightSpace = window.innerWidth - option.x - option.labelGap - 8
+            option.labelOnLeft = option.x <= centerX ? leftSpace >= 54 : rightSpace < 54
+            option.labelWidth = Math.min(155, option.labelOnLeft ? leftSpace : rightSpace)
+            const side = option.labelOnLeft ? leftSide : rightSide
+            side.push(option)
+        }
+
+        const top = Math.max(14, bounds.top + 14)
+        const bottom = Math.max(top, Math.min(window.innerHeight, bounds.bottom) - 14)
+        for (const side of [leftSide, rightSide]) {
+            side.sort((a, b) => a.y - b.y)
+            const gap = Math.min(25, (bottom - top) / Math.max(1, side.length - 1))
+            let nextY = top
+            side.forEach((option, index) => {
+                const lastY = bottom - gap * (side.length - 1 - index)
+                option.labelY = THREE.MathUtils.clamp(option.y, nextY, lastY)
+                nextY = option.labelY + gap
+            })
+        }
+    }
+
     function updateFloatingRing(delta) {
         const chooser = markerChooser.value
-        if (!chooser || chooser.ready || !floatingRing) return
-
+        if (!chooser || !floatingRing) return
         const bounds = renderer.domElement.getBoundingClientRect()
-        ringElapsed += delta
+        const { stem, origin, direction, length, startLength, geometryLength, tip, center } = floatingStem
+        if (!chooser.ready) {
+            ringElapsed += delta
+            const time = reducedMotion ? 1 : Math.min(1, ringElapsed / 0.32)
+            const lift = THREE.MathUtils.smoothstep(time, 0, 0.55)
+            const spread = THREE.MathUtils.smoothstep(time, 0.35, 1)
+            const currentLength = THREE.MathUtils.lerp(startLength, length, lift)
+            stem.scale.y = currentLength / geometryLength
+            stem.position.copy(origin).addScaledVector(direction, currentLength / 2)
+            movingRingCenter.lerpVectors(tip, center, spread)
 
-        const progress = reducedMotion ? 1 : Math.min(1, ringElapsed / 0.32)
-        const lift = THREE.MathUtils.smoothstep(progress, 0, 0.3)
-        const spread = THREE.MathUtils.smoothstep(progress, 0.3, 1)
-        const { stem, origin, direction, length, startLength, geometryLength } = floatingStem
-        const currentLength = THREE.MathUtils.lerp(startLength, length, spread)
-        stem.scale.y = currentLength / geometryLength
-        stem.position.copy(origin).addScaledVector(direction, currentLength / 2)
+            floatingGoldRing.position.copy(movingRingCenter)
+            floatingGoldRing.scale.setScalar(spread)
+            floatingGoldRing.material.opacity = spread
+            floatingPins.forEach(({ mesh, start, offset, baseScale, expandedScale }) => {
+                mesh.scale.setScalar(THREE.MathUtils.lerp(baseScale, expandedScale, spread))
+                mesh.position.lerpVectors(start, movingRingCenter, lift).addScaledVector(offset, spread)
+            })
+        }
 
-        // Convert the extra 1.5 CSS px of sphere diameter to world units.
-        const worldUnitsPerPixel = (camera.top - camera.bottom) / (bounds.height * camera.zoom)
-        const extraCoreScale = (1.8 * worldUnitsPerPixel) / (2 * pinRadius)
-
-        floatingPins.forEach(({ mesh, core, start, lifted, target, baseScale }, index) => {
-            const meshScale = baseScale * (1 + 0.35 * spread)
-            mesh.scale.setScalar(meshScale)
-            core.scale.setScalar(1 + (extraCoreScale / meshScale) * spread)
-            mesh.position
-                .lerpVectors(start, lifted, lift)
-                .lerp(target, spread)
-
+        floatingPins.forEach(({ mesh }, index) => {
             ringProjection.copy(mesh.position).project(camera)
-
             const option = chooser.options[index]
             option.x = bounds.left + (ringProjection.x + 1) * bounds.width / 2
             option.y = bounds.top + (1 - ringProjection.y) * bounds.height / 2
         })
 
-        if (progress === 1) {
-            chooser.ready = true
+        if (!reducedMotion && ringElapsed < 0.32) return
 
+        ringProjection.copy(center).project(camera)
+        const centerX = bounds.left + (ringProjection.x + 1) * bounds.width / 2
+        updateFloatingLabels(chooser.options, bounds, centerX)
+
+        if (!chooser.ready) {
+            ringElapsed = 0.32
+            chooser.ready = true
             nextTick(() => {
                 if (markerChooser.value === chooser) {
                     markerChooserRef.value?.querySelector('.marker-fan__dot')?.focus()

@@ -25,4 +25,5 @@ public class TemporaryArchitecture {
     private Integer idArch;
 
     private Architecture architecture;
+    private String recordKey;
 }

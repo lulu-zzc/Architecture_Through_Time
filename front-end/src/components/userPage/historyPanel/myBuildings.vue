@@ -200,7 +200,7 @@ onActivated(() => {
       <div v-else-if="buildings.length" class="building-grid">
         <article
           v-for="building in buildings"
-          :key="building.id"
+          :key="building.recordKey"
           class="building-slot"
         >
           <div class="card-shell">

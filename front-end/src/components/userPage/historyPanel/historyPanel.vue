@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { computed, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useLogInAndSignUpStore } from '@/stores/logInAndSignUpStore'
 
 import SavedBuildings from './savedBuildings.vue'
 import LikedPhotos from './likedPhotos.vue'
@@ -25,12 +26,56 @@ const components = {
 }
 
 const route = useRoute()
-const activeTab = ref(route.query.tab === 'buildings' ? 'buildings' : 'saved')
+const router = useRouter()
+const loginStore = useLogInAndSignUpStore()
+
+const tabStorageKey = computed(() =>
+  loginStore.userMe.id ? `userPageHistoryTab:${loginStore.userMe.id}`: null
+)
+
+const activeTab = computed(() => {
+  const tab = route.query.tab
+  if (tabs.some(item => item.id === tab)) return tab
+  try {
+    const key = tabStorageKey.value
+    const savedTab = key ? sessionStorage.getItem(key) : null
+    if (tabs.some(item => item.id === savedTab)) return savedTab
+  } catch {
+    // The URL still restores the tab when storage is unavailable.
+  }
+
+  return 'saved'
+})
+
 const activeComponent = computed(() => components[activeTab.value])
 
+watch(
+  [() => route.name, () => route.query.section, () => route.query.tab, tabStorageKey],
+  ([page, section, tab, key]) => {
+    if (
+      page !== 'userpage' ||
+      section !== 'history' ||
+      !key ||
+      !tabs.some(item => item.id === tab)
+    ) return
+
+    try {
+      sessionStorage.setItem(key, tab)
+    } catch {
+      // The URL still restores the tab when storage is unavailable.
+    }
+  },
+  { immediate: true }
+)
+
 function selectTab(id) {
-  activeTab.value = id
+  if (route.query.section === 'history' && route.query.tab === id) return
+
+  return router.replace({
+    query: { ...route.query, section: 'history', tab: id },
+  })
 }
+
 </script>
 
 <template>

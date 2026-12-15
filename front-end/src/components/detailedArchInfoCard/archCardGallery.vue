@@ -325,22 +325,6 @@ async function deletePhoto(image) {
                         <div class="photoActions">
                             <button
                                 type="button"
-                                class="actionButton likeButton"
-                                :class="{liked:likedByMe[image.id], justLiked:justLiked[ image.id]}"
-                                :aria-label="likedByMe[image.id]? 'Unlike photo': 'Like photo'"
-                                :aria-pressed="Boolean(likedByMe[ image.id])"
-                                :disabled="!likeStatusReady ||Boolean(likePending[image.id])"
-                                @click="toggleLike(image.id)"
-                            >
-                                <svg viewBox="0 0 40 40" fill="none" aria-hidden="true">
-                                    <path
-                                        d="M20 33 7.5 21C1 14.5 10 5.5 16.5 12L20 15.5l3.5-3.5C30 5.5 39 14.5 32.5 21L20 33Z"
-                                    />
-                                </svg>
-                            </button>
-
-                            <button
-                                type="button"
                                 class="actionButton"
                                 aria-label=" Report photo"
                                 @click="openReport(image)"
@@ -355,18 +339,6 @@ async function deletePhoto(image) {
                     </div>
 
                     <div class="photoFooter">
-                        <div
-                            class="likeCount"
-                            :aria-label="`${image.likes ?? 0} likes`"
-                        >
-                            <svg viewBox="0 0 24 24" aria-hidden="true">
-                                <path
-                                    d="M12 21 3.5 12.8C-1 8.4 5.3 2.2 9.7 6.4L12 8.6l2.3-2.2c4.4-4.2 10.7 2 6.2 6.4L12 21Z"
-                                />
-                            </svg>
-                            <span>{{ image.likes ?? 0 }}</span>
-                        </div>
-
                         <button
                             v-if="isOwnPhoto(image)"
                             type="button"
@@ -377,6 +349,26 @@ async function deletePhoto(image) {
                             @click.stop="deletePhoto(image)"
                         >
                             <el-icon><Delete /></el-icon>
+                        </button>
+
+                        <button
+                            type="button"
+                            class="likeCount"
+                            :aria-label="`Like photo (${image.likes ?? 0} total)`"
+                            :aria-pressed="Boolean(likedByMe[image.id])"
+                            :disabled="!likeStatusReady || Boolean(likePending[image.id])"
+                            @click="toggleLike(image.id)"
+                        >
+                            <span
+                                class="likeButton"
+                                :class="{ liked: likedByMe[image.id], justLiked: justLiked[image.id] }"
+                                aria-hidden="true"
+                            >
+                                <svg viewBox="0 0 24 24">
+                                    <path d="M12 21 3.5 12.8C-1 8.4 5.3 2.2 9.7 6.4L12 8.6l2.3-2.2c4.4-4.2 10.7 2 6.2 6.4L12 21Z" />
+                                </svg>
+                            </span>
+                            <span>{{ image.likes ?? 0 }}</span>
                         </button>
                     </div>
                 </div>
@@ -594,7 +586,6 @@ async function deletePhoto(image) {
     stroke-linejoin: round;
 }
 
-/* 照片右下角：点赞数和本人可见的垃圾桶 */
 .photoFooter {
     position: absolute;
     z-index: 1;
@@ -610,16 +601,35 @@ async function deletePhoto(image) {
 }
 
 .likeCount {
-    display: flex;
+    display: inline-flex;
     align-items: center;
     gap: 3px;
+    padding: 4px;
+    margin: -4px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
     font-size: 14px;
+    text-shadow: inherit;
+    cursor: pointer;
+}
+
+.likeCount:focus-visible {
+    outline: 2px solid #ffe27a;
+    outline-offset: 1px;
+}
+
+.likeCount:disabled {
+    cursor: default;
 }
 
 .likeCount svg {
-    width: 16px;
-    height: 18px;
-    fill: currentColor;
+    display: block;
+    width: 20px;
+    height: 22px;
+    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 65%));
 }
 
 .deletePhotoButton {
@@ -728,10 +738,12 @@ async function deletePhoto(image) {
 
 .likeButton {
     position: relative;
+    display: inline-flex;
+    flex: none;
 }
 
 .likeButton svg {
-    fill: transparent;
+    fill: currentColor;
     transform-origin: center;
 }
 
