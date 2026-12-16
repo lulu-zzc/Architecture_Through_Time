@@ -37,11 +37,19 @@ const avatarErrors = ref({})
 
 watch(
     photos,
-    async (list, _oldList, onCleanup) => {
+    async (list, previousList = [], onCleanup) => {
         let cancelled = false
         onCleanup(() => {cancelled = true})
         usersById.value = {}
-        orientations.value = {}
+        const previousSources = new Map(previousList.map(photo => [photo.id, photo.image]))
+        orientations.value = Object.fromEntries(
+            list
+                .filter(photo =>
+                    previousSources.get(photo.id) === photo.image &&
+                    orientations.value[photo.id]
+                )
+                .map(photo => [photo.id, orientations.value[photo.id]])
+        )
         avatarErrors.value = {}
         const ids = [...new Set( list.map(photo => Number(photo.uploaderId)).filter(id => Number.isInteger(id) && id > 0))]
         if (ids.length === 0) return
@@ -71,14 +79,121 @@ const images = computed(() =>
     }))
 )
 
+const DISCOVER_RANDOM_CHANCE = 0.25
+
+function likeCount(photo) {
+    const count = Number(photo.likes)
+    return Number.isFinite(count) ? Math.max(0, count) : 0
+}
+
+function compareNewest(a, b) {
+    const timeA = Date.parse(a.uploadTime ?? '') || 0
+    const timeB = Date.parse(b.uploadTime ?? '') || 0
+    return timeB - timeA || Number(b.id) - Number(a.id)
+}
+
+function compareMostLiked(a, b) {
+    return likeCount(b) - likeCount(a) || compareNewest(a, b)
+}
+
+function pickWeightedIndex(pool, random) {
+    const totalWeight = pool.reduce((sum, item) => sum + item.weight, 0)
+    let ticket = random() * totalWeight
+
+    for (let index = 0; index < pool.length; index += 1) {
+        ticket -= pool[index].weight
+        if (ticket < 0) return index
+    }
+
+    return pool.length - 1
+}
+
+function sortGalleryPhotos(photos, mode, random = Math.random) {
+    const ordered = [...photos]
+    if (mode === 'newest') return ordered.sort(compareNewest)
+
+    ordered.sort(compareMostLiked)
+    if (mode === 'most-liked' || ordered.length < 2) return ordered
+
+    const [topPhoto, ...remaining] = ordered
+    const result = [topPhoto]
+    const pool = remaining.map(photo => ({
+        photo,
+        weight: Math.sqrt(likeCount(photo) + 1),
+    }))
+
+    while (pool.length > 0) {
+        const index = random() < DISCOVER_RANDOM_CHANCE
+            ? Math.floor(random() * pool.length)
+            : pickWeightedIndex(pool, random)
+
+        const [picked] = pool.splice(index, 1)
+        result.push(picked.photo)
+    }
+
+    return result
+}
+
+const gallerySortMode = ref('discover')
+const discoverOrder = ref([])
+const galleryPhotoSetKey = computed(() =>
+    JSON.stringify(photos.value.map(photo => photo.id).sort())
+)
+
+watch(
+    [() => props.arch?.id, galleryPhotoSetKey],
+    () => {
+        discoverOrder.value = sortGalleryPhotos(photos.value, 'discover')
+            .map(photo => photo.id)
+    },
+    { immediate: true }
+)
+
+const sortedImages = computed(() => {
+    if (gallerySortMode.value !== 'discover') {
+        return sortGalleryPhotos(images.value, gallerySortMode.value)
+    }
+
+    const imagesById = new Map(images.value.map(image => [image.id, image]))
+    const rows = []
+    let openRow = null
+
+    for (const id of discoverOrder.value) {
+        const image = imagesById.get(id)
+        if (!image) continue
+
+        const orientation = orientations.value[id]
+        const halfWidth = orientation === 'portrait' || orientation === 'square'
+
+        if (!halfWidth) {
+            rows.push([image])
+        } else if (openRow) {
+            openRow.push(image)
+            openRow = null
+        } else {
+            openRow = [image]
+            rows.push(openRow)
+        }
+    }
+
+    return rows.flat()
+})
+
 const galleryListRef = ref(null)
 const pendingScrollAfterUpload = ref(false)
 const photoIdsBeforeUpload = ref(new Set())
 const newPhotoId = ref(null)
 
-function scrollGalleryToBottom() {
+function scrollGalleryToNewPhoto() {
     const list = galleryListRef.value
-    if (list) list.scrollTop = list.scrollHeight
+    if (!list || newPhotoId.value == null) return
+
+    const id = CSS.escape(String(newPhotoId.value))
+    const card = list.querySelector(`[data-photo-id="${id}"]`)
+    if (!card) return
+
+    list.scrollTop += card.getBoundingClientRect().top
+        - list.getBoundingClientRect().top
 }
 
 watch(
@@ -89,7 +204,7 @@ watch(
         if (!addedPhoto) return
         newPhotoId.value = addedPhoto.id
         await nextTick()
-        scrollGalleryToBottom()
+        scrollGalleryToNewPhoto()
     },
     { flush: 'post' }
 )
@@ -97,7 +212,7 @@ watch(
 function finishScrollAfterUpload(imageId) {
     if (newPhotoId.value !== imageId) return
     nextTick(() => {
-        scrollGalleryToBottom()
+        scrollGalleryToNewPhoto()
         pendingScrollAfterUpload.value = false
         newPhotoId.value = null
     })
@@ -272,6 +387,15 @@ async function deletePhoto(image) {
 <template>
     <div class="gallery">
         <div class="galleryToolbar">
+            <select
+                v-model="gallerySortMode"
+                class="gallerySortSelect"
+                aria-label="Sort gallery photos"
+            >
+                <option value="discover">Discover</option>
+                <option value="newest">Newest</option>
+                <option value="most-liked">Most liked</option>
+            </select>
             <button
                 type="button"
                 class="addPhotoButton"
@@ -284,8 +408,9 @@ async function deletePhoto(image) {
 
         <div ref="galleryListRef" class="galleryList">
             <article
-                v-for="image in images"
+                v-for="image in sortedImages"
                 :key="image.id"
+                :data-photo-id="image.id"
                 class="photoCard"
                 :class="orientations[image.id]"
             >
@@ -409,8 +534,35 @@ async function deletePhoto(image) {
 
 .galleryToolbar {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
     margin-bottom: 10px;
+}
+
+.gallerySortSelect {
+    appearance: none;
+    box-sizing: border-box;
+    min-width: 100px;
+    height: 20px;
+    padding: 0 23px 0 9px;
+    border: 1px solid #d8c291;
+    border-radius: 6px;
+    background-color: #f6efdf;
+    background-image:
+        linear-gradient(45deg, transparent 50%, #8b673a 50%),
+        linear-gradient(135deg, #8b673a 50%, transparent 50%);
+    background-position: right 13px center, right 9px center;
+    background-size: 4px 4px;
+    background-repeat: no-repeat;
+    color: #6e522d;
+    font: inherit;
+    font-size: 10px;
+    cursor: pointer;
+    transition: background-color 150ms ease, border-color 150ms ease;
+}
+
+.gallerySortSelect:focus-visible {
+    outline: none;
 }
 
 .addPhotoButton {

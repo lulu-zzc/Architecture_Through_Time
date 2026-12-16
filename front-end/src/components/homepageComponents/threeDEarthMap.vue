@@ -953,7 +953,7 @@ let savedSmallCards = []
       metalness: 0,
 
       emissive: LAND_COLOR,
-      emissiveIntensity: 0.012,
+      emissiveIntensity: 0.008,
 
       bumpScale: OCEAN_PLASTER_BUMP_SCALE,
 

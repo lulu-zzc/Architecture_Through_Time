@@ -159,6 +159,14 @@ const globeSourceColumns = [
             </div>
         </div>
 
+        <section class="dataSource map-labels-note" aria-labelledby="map-labels-heading">
+            <h2 id="map-labels-heading" class="title">Map Labels and Boundaries</h2>
+            <p>
+                The labels and boundaries shown are for geographic reference and are not
+                intended as statements about sovereignty or political status.
+            </p>
+        </section>
+
         <div class="terms">
             <a href="/terms" target="_blank" rel="noopener noreferrer">Terms of Service</a>
             <a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy Policy</a>
@@ -459,5 +467,17 @@ button{
     font-family: 'Inria Serif', serif;
     font-size: 13px;
     line-height: 1.25;
+}
+
+.map-labels-note .title {
+    margin: 0;
+}
+
+.map-labels-note p {
+    margin: 12px 0 0;
+    color: #5D4B3C;
+    font-family: 'Inria Serif', serif;
+    font-size: 14px;
+    line-height: 1.5;
 }
 </style>

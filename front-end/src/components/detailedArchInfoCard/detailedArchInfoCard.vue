@@ -2,7 +2,9 @@
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { User } from '@element-plus/icons-vue'
+import { useRoute } from 'vue-router'
 
+const route = useRoute()
 import Overview from './archCardOverview.vue'
 import Influences from './archCardInfluences.vue'
 import HistoricalContext from './archCardHistoricalContext.vue'
@@ -358,11 +360,12 @@ async function handleGalleryPhotoDeleted({ idArch, imageId }) {
 </script>
 
 <template>
-    <Teleport to="body">
+    <Teleport to="body" >
         <div
             ref="detailedArchCard"
             class="detailedArchInfoCard"
             :style="detailedArchCardStyle"
+            :class="{ 'detailedArchInfoCard--profile': route.name === 'userpage' }"
         >
             <div class="header" @mousedown="startDrag">
                 <div class="savingButton">
@@ -463,17 +466,23 @@ async function handleGalleryPhotoDeleted({ idArch, imageId }) {
                 </div>
 
                 <div class="mainArea">
-                    <component
+                    <KeepAlive
                         v-if="archResult"
-                        :is="sectionComponents[activeSection]"
-                        :arch="archResult"
-                        @gallery-like-changed="handleGalleryLikeChanged"
-                        @comment-added="handleCommentAdded"
-                        @comment-deleted="handleCommentDeleted"
-                        @gallery-photo-added="handleGalleryPhotoAdded"
-                        @gallery-photo-deleted="handleGalleryPhotoDeleted"
-                        @open-related="openRelatedArch"
-                    />
+                        :key="archResult.id"
+                        include="archCardOverview,archCardInfluences,archCardHistoricalContext"
+                    >
+                        <component
+                            :is="sectionComponents[activeSection]"
+                            :key="activeSection"
+                            :arch="archResult"
+                            @gallery-like-changed="handleGalleryLikeChanged"
+                            @comment-added="handleCommentAdded"
+                            @comment-deleted="handleCommentDeleted"
+                            @gallery-photo-added="handleGalleryPhotoAdded"
+                            @gallery-photo-deleted="handleGalleryPhotoDeleted"
+                            @open-related="openRelatedArch"
+                        />
+                    </KeepAlive>
                 </div>
             </div>
         </div>
@@ -679,7 +688,6 @@ button.active polygon {
     font-size: 8px;
 }
 
-/* 下方区域固定高度 */
 .detailedArchInfoCard .body {
     width: 100%;
     height: 461px;
@@ -711,6 +719,8 @@ button.active polygon {
         background-color 0.25s ease,
         color 0.25s ease,
         transform 0.25s ease;
+    box-sizing: border-box;
+    border-left: 1.5px solid transparent;
 }
 
 .detailedArchInfoCard
@@ -728,5 +738,34 @@ button.active polygon {
     flex: 1;
     height: 100%;
     border-bottom: 0.5px solid #EDE8E0;
+}
+
+.detailedArchInfoCard--profile {
+    background-color: #FAF6F0;
+    border-color: #DED5C6;
+}
+
+.detailedArchInfoCard--profile .body .sideBar .sideBarButton {
+    background-color: #F5F0E8;
+}
+
+.detailedArchInfoCard--profile .body .sideBar .sideBarButton.active {
+    background-color: #F1ECDF;
+}
+
+.detailedArchInfoCard--profile :deep(.overview .group1),
+.detailedArchInfoCard--profile :deep(.influences .influenceCard),
+.detailedArchInfoCard--profile :deep(.commentCard) {
+    background-color: #F5F0E8;
+}
+
+.detailedArchInfoCard--profile :deep(.overview .group2),
+.detailedArchInfoCard--profile :deep(.gallerySortSelect) {
+    background-color: #FFFDF9;
+    border:none;
+}
+
+.detailedArchInfoCard--profile :deep(.historicalContext .timeline::before) {
+    background-color: #DED1BC;
 }
 </style>
