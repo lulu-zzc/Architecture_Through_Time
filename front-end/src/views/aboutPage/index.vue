@@ -56,15 +56,7 @@ const globeSourceColumns = [
                 </div>
             </div>
 
-            <div class="contactLine">
-                <div class="contactCard">
-                    <div class="contactLogo"><el-icon><Phone /></el-icon></div>
-                    <div class="contactInfo">
-                        <div class="contactName">PHONE</div>
-                        <div class="info">+1 425-832-0288</div>
-                    </div>  
-                </div>
-                
+            <div class="contactLine"> 
                 <div class="contactCard">
                     <div class="contactLogo" aria-hidden="true">
                         <img src="@/assets/github-mask-gold.svg" alt="">
@@ -80,6 +72,13 @@ const globeSourceColumns = [
                             View on GitHub ↗
                         </a>
                     </div>
+                </div>
+                <div class="contactCard">
+                    <div class="contactLogo"><el-icon><Phone /></el-icon></div>
+                    <div class="contactInfo">
+                        <div class="contactName">PHONE</div>
+                        <div class="info">+1 425-832-0288</div>
+                    </div>  
                 </div>
             </div>
 
