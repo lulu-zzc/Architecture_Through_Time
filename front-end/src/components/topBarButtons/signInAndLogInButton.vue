@@ -16,7 +16,10 @@ function logIn(){
 }
 
 function openUserPage() {
-  router.push('/userProfile')
+  router.push({
+    name: 'userpage',
+    query: { section: 'profile' },
+  })
 }
 
 </script>
