@@ -176,4 +176,9 @@ The backend is configured to accept image uploads up to 8 MB. Browser-side file 
 
 ## License and assets
 
-A source-code license has not been added yet. Do not assume that the code or the images can be reused without permission. Photographs, map-related materials, icons, and other third-party assets may have separate ownership and attribution requirements.
+The source code in this repository is licensed under the
+[MIT License](LICENSE).
+
+Third-party photographs, maps, geographic data, textures, icons, and other
+assets may be subject to separate licenses or usage restrictions. The MIT
+License does not override their applicable terms.
