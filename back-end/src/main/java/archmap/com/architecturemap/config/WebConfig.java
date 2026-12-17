@@ -25,8 +25,7 @@ public class WebConfig implements WebMvcConfigurer {
                         "/user/search",
                         "/user/search/*",
                         "/report",
-                        "/country",
-                        "/upload"
+                        "/country"
                 );
     }
 }
